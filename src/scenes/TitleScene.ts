@@ -2,9 +2,13 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../core/config.ts';
 import { formatScore } from '../core/scoring.ts';
 import { gameContext } from '../game/gameContext.ts';
+import { CAMPAIGN_LEVELS } from '../levels/index.ts';
 
 export class TitleScene extends Phaser.Scene {
   private bazza!: Phaser.GameObjects.Sprite;
+  private sunburst!: Phaser.GameObjects.Graphics;
+  private hazardStripe!: Phaser.GameObjects.TileSprite;
+  private sparks: Array<{ sprite: Phaser.GameObjects.Image; speedY: number; driftX: number }> = [];
   private soundBtnText!: Phaser.GameObjects.Text;
   private crtBtnText!: Phaser.GameObjects.Text;
 
@@ -14,22 +18,148 @@ export class TitleScene extends Phaser.Scene {
 
   public create(): void {
     gameContext.sound.stopMusic();
+    this.sparks = [];
 
-    // Smooth atmospheric sky backdrop
+    // Smooth atmospheric sky backdrop with blueprint grid & site silhouettes
     if (!this.textures.exists('title-bg')) {
       const tex = this.textures.createCanvas('title-bg', GAME_WIDTH, GAME_HEIGHT);
       if (tex) {
         const ctx = tex.getContext();
         const grad = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
-        grad.addColorStop(0, '#0c1926');
-        grad.addColorStop(0.55, '#173647');
-        grad.addColorStop(1, '#26525e');
+        grad.addColorStop(0, '#07111d');
+        grad.addColorStop(0.5, '#11293b');
+        grad.addColorStop(1, '#1f4959');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-        const glow = ctx.createRadialGradient(720, 260, 20, 720, 260, 230);
-        glow.addColorStop(0, 'rgba(249, 115, 22, 0.25)');
-        glow.addColorStop(0.6, 'rgba(251, 191, 36, 0.12)');
+        // Subtle blueprint grid
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < GAME_WIDTH; x += 40) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, GAME_HEIGHT);
+          ctx.stroke();
+        }
+        for (let y = 0; y < GAME_HEIGHT; y += 40) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(GAME_WIDTH, y);
+          ctx.stroke();
+        }
+
+        // Distant construction site silhouettes: open steel frames & lattice cranes
+        const siteSilhouette = 'rgba(8, 18, 30, 0.58)';
+        const drawLatticeCrane = (
+          mastX: number,
+          topY: number,
+          jibLeft: number,
+          jibRight: number,
+          hookX: number,
+          hookDrop: number,
+        ) => {
+          const mastW = 14;
+          const jibY = topY + 24;
+          ctx.strokeStyle = siteSilhouette;
+          ctx.fillStyle = siteSilhouette;
+
+          // Lattice mast
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(mastX - mastW / 2, jibY, mastW, 446 - jibY);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let y = jibY; y < 446; y += 18) {
+            ctx.moveTo(mastX - mastW / 2, y);
+            ctx.lineTo(mastX + mastW / 2, Math.min(446, y + 18));
+            ctx.moveTo(mastX + mastW / 2, y);
+            ctx.lineTo(mastX - mastW / 2, Math.min(446, y + 18));
+          }
+          ctx.stroke();
+
+          // A-frame apex & operator cab
+          ctx.beginPath();
+          ctx.moveTo(mastX - mastW / 2, jibY);
+          ctx.lineTo(mastX, topY);
+          ctx.lineTo(mastX + mastW / 2, jibY);
+          ctx.stroke();
+          ctx.fillRect(mastX + mastW / 2, jibY + 4, 14, 14);
+
+          // Lattice jib & counter-jib
+          ctx.lineWidth = 2;
+          ctx.strokeRect(jibLeft, jibY - 8, jibRight - jibLeft, 8);
+          ctx.beginPath();
+          for (let x = jibLeft; x < jibRight; x += 16) {
+            ctx.moveTo(x, jibY - 8);
+            ctx.lineTo(Math.min(jibRight, x + 16), jibY);
+          }
+          ctx.stroke();
+
+          // Counterweight block
+          ctx.fillRect(jibLeft + 6, jibY, 24, 12);
+
+          // Guy wires
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(mastX, topY);
+          ctx.lineTo(jibLeft + 18, jibY - 8);
+          ctx.moveTo(mastX, topY);
+          ctx.lineTo(jibRight - 22, jibY - 8);
+          ctx.stroke();
+
+          // Trolley, cable & suspended steel beam
+          ctx.fillRect(hookX - 5, jibY, 10, 5);
+          ctx.beginPath();
+          ctx.moveTo(hookX, jibY + 5);
+          ctx.lineTo(hookX, jibY + hookDrop);
+          ctx.stroke();
+          ctx.fillRect(hookX - 18, jibY + hookDrop, 36, 5);
+        };
+
+        const drawSteelFrame = (x: number, y: number, w: number, h: number, bays: number) => {
+          ctx.strokeStyle = siteSilhouette;
+          ctx.lineWidth = 2.5;
+          const colW = w / bays;
+          // Vertical columns
+          for (let i = 0; i <= bays; i++) {
+            ctx.beginPath();
+            ctx.moveTo(x + i * colW, y);
+            ctx.lineTo(x + i * colW, y + h);
+            ctx.stroke();
+          }
+          // Floor beams & diagonal scaffolding bracing
+          const floors = Math.max(2, Math.floor(h / 42));
+          const floorH = h / floors;
+          for (let f = 0; f < floors; f++) {
+            const fy = y + f * floorH;
+            ctx.beginPath();
+            ctx.moveTo(x, fy);
+            ctx.lineTo(x + w, fy);
+            ctx.stroke();
+          }
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let i = 0; i < bays; i++) {
+            const bx = x + i * colW;
+            ctx.moveTo(bx, y);
+            ctx.lineTo(bx + colW, y + floorH);
+            ctx.moveTo(bx + colW, y + floorH);
+            ctx.lineTo(bx, y + floorH * 2);
+          }
+          ctx.stroke();
+        };
+
+        // Open steel-frame structures under construction
+        drawSteelFrame(455, 316, 110, 130, 3);
+        drawSteelFrame(825, 292, 115, 154, 3);
+
+        // Two prominent lattice tower cranes
+        drawLatticeCrane(530, 108, 430, 680, 625, 58);
+        drawLatticeCrane(870, 74, 720, 945, 765, 64);
+
+        // Warm spotlight glow behind hero showcase
+        const glow = ctx.createRadialGradient(720, 245, 25, 720, 245, 260);
+        glow.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
+        glow.addColorStop(0.5, 'rgba(249, 115, 22, 0.16)');
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -38,10 +168,64 @@ export class TitleScene extends Phaser.Scene {
     }
     this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'title-bg');
 
+    // Hazard chevron texture for scrolling girder trim
+    if (!this.textures.exists('title-hazard-stripe')) {
+      const stripeTex = this.textures.createCanvas('title-hazard-stripe', 32, 10);
+      if (stripeTex) {
+        const sctx = stripeTex.getContext();
+        sctx.fillStyle = '#0f172a';
+        sctx.fillRect(0, 0, 32, 10);
+        sctx.fillStyle = '#f59e0b';
+        sctx.beginPath();
+        sctx.moveTo(0, 10);
+        sctx.lineTo(10, 0);
+        sctx.lineTo(22, 0);
+        sctx.lineTo(12, 10);
+        sctx.closePath();
+        sctx.fill();
+        stripeTex.refresh();
+      }
+    }
+
+    // Rotating arcade sunburst behind Bazza
+    this.sunburst = this.add.graphics({ x: 720, y: 245 });
+    for (let i = 0; i < 12; i++) {
+      const a0 = (i * Math.PI * 2) / 12;
+      const a1 = a0 + Math.PI / 22;
+      this.sunburst.fillStyle(i % 2 === 0 ? 0xfbbf24 : 0xf97316, 0.12);
+      this.sunburst.beginPath();
+      this.sunburst.moveTo(0, 0);
+      this.sunburst.lineTo(Math.cos(a0) * 230, Math.sin(a0) * 230);
+      this.sunburst.lineTo(Math.cos(a1) * 230, Math.sin(a1) * 230);
+      this.sunburst.closePath();
+      this.sunburst.fillPath();
+    }
+
+    // Drifting welding sparks / embers
+    const sparkColors = [0xfbbf24, 0xf97316, 0x38bdf8, 0xfde047];
+    for (let i = 0; i < 22; i++) {
+      const spark = this.add
+        .image(
+          Math.random() * GAME_WIDTH,
+          Math.random() * 435,
+          'pixel-particle',
+        )
+        .setTint(sparkColors[i % sparkColors.length]!)
+        .setAlpha(0.35 + Math.random() * 0.5)
+        .setScale(0.7 + Math.random() * 0.9);
+      this.sparks.push({
+        sprite: spark,
+        speedY: 16 + Math.random() * 28,
+        driftX: (Math.random() - 0.5) * 14,
+      });
+    }
+
     const g = this.add.graphics();
-    // Industrial floor + steel girder
+    // Industrial floor + scrolling hazard stripe
     g.fillStyle(0x14202e, 1).fillRect(0, 446, GAME_WIDTH, 94);
-    g.fillStyle(0xf97316, 1).fillRect(0, 442, GAME_WIDTH, 6);
+    this.hazardStripe = this.add
+      .tileSprite(GAME_WIDTH / 2, 443, GAME_WIDTH, 10, 'title-hazard-stripe')
+      .setOrigin(0.5);
 
     // Top Assure badge
     this.add
@@ -70,30 +254,58 @@ export class TitleScene extends Phaser.Scene {
       )
       .setOrigin(1, 0.5);
 
-    // Left hero column: Title + Tagline + Buttons
+    // Left hero column: 3D Arcade Title + Tagline + Buttons
+    this.add.text(61, 91, 'HOLD POINT', {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '52px',
+      fontStyle: 'bold',
+      color: '#7c2d12',
+    });
     this.add.text(56, 86, 'HOLD POINT', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '52px',
       fontStyle: 'bold',
       color: '#ffbd3e',
-      stroke: '#252831',
+      stroke: '#1e293b',
       strokeThickness: 8,
     });
 
-    this.add.text(56, 140, 'HAVOC', {
+    const havocShadow = this.add.text(62, 146, 'HAVOC', {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '60px',
+      fontStyle: 'bold',
+      color: '#431407',
+    });
+    const havocTitle = this.add.text(56, 140, 'HAVOC', {
       fontFamily: 'system-ui, sans-serif',
       fontSize: '60px',
       fontStyle: 'bold',
       color: '#f97316',
-      stroke: '#252831',
+      stroke: '#1e293b',
       strokeThickness: 8,
     });
+    this.tweens.add({
+      targets: [havocTitle, havocShadow],
+      scaleX: 1.03,
+      scaleY: 1.03,
+      duration: 900,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1,
+    });
 
-    this.add.text(58, 212, 'ZERO DEFECTS. FULL MULLET.', {
+    const tagline = this.add.text(58, 212, 'ZERO DEFECTS. FULL MULLET.', {
       fontFamily: 'monospace',
       fontSize: '15px',
       fontStyle: 'bold',
       color: '#38bdf8',
+    });
+    this.tweens.add({
+      targets: tagline,
+      alpha: 0.7,
+      duration: 700,
+      yoyo: true,
+      repeat: -1,
     });
 
     this.add.text(
@@ -108,7 +320,21 @@ export class TitleScene extends Phaser.Scene {
       },
     );
 
-    // Primary CTA
+    // Primary CTA with animated glow ring (kept centered at 196, 322)
+    const ctaGlow = this.add
+      .rectangle(196, 322, 286, 54, 0xfbbf24, 0.25)
+      .setStrokeStyle(2, 0xfde047, 0.7);
+    this.tweens.add({
+      targets: ctaGlow,
+      scaleX: 1.04,
+      scaleY: 1.12,
+      alpha: 0.05,
+      duration: 850,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1,
+    });
+
     this.createMenuButton(196, 322, 276, 46, 'PRESS START, LEGEND  →', 0xf97316, () => {
       gameContext.sound.unlock();
       gameContext.sound.playSfx('uiClick');
@@ -144,15 +370,35 @@ export class TitleScene extends Phaser.Scene {
     this.bazza = this.add.sprite(720, 232, 'bazza-hero');
     this.tweens.add({
       targets: this.bazza,
-      y: 224,
-      duration: 950,
+      y: 222,
+      duration: 900,
       ease: 'Sine.easeInOut',
       yoyo: true,
       repeat: -1,
     });
-    this.add.sprite(596, 338, 'item-clipboard');
-    this.add.sprite(844, 338, 'pu-sausage_roll');
+    const clipboard = this.add.sprite(596, 338, 'item-clipboard');
+    this.tweens.add({
+      targets: clipboard,
+      y: 330,
+      angle: -4,
+      duration: 1100,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1,
+    });
+    const holdPoint = this.add.sprite(844, 325, 'hold-point-locked');
+    this.tweens.add({
+      targets: holdPoint,
+      y: 319,
+      duration: 1050,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1,
+    });
 
+    this.add
+      .rectangle(720, 404, 248, 26, 0x0f172a, 0.85)
+      .setStrokeStyle(1.5, 0xfbbf24, 0.7);
     const insertSmoko = this.add
       .text(720, 404, 'INSERT SMOKO TO CONTINUE', {
         fontFamily: 'monospace',
@@ -164,7 +410,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({
       targets: insertSmoko,
       alpha: 0.25,
-      duration: 600,
+      duration: 550,
       yoyo: true,
       repeat: -1,
     });
@@ -203,9 +449,38 @@ export class TitleScene extends Phaser.Scene {
       gameContext.session.startNewGame(false, gameContext.session.highScore);
       this.scene.start('LevelIntroScene');
     });
+
+    // Hidden testing shortcut: press Ctrl + 1..4 to jump straight to a level
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (!event.ctrlKey) return;
+      const match = /^Digit([1-9])$/.exec(event.code);
+      if (!match) return;
+      const idx = Number.parseInt(match[1]!, 10) - 1;
+      if (idx >= 0 && idx < CAMPAIGN_LEVELS.length) {
+        event.preventDefault();
+        gameContext.sound.unlock();
+        gameContext.sound.playSfx('uiClick');
+        gameContext.session.startNewGame(false, gameContext.session.highScore);
+        gameContext.session.currentLevelIndex = idx;
+        this.scene.start('GameScene');
+      }
+    });
   }
 
-  public update(): void {}
+  public update(_time: number, delta: number): void {
+    const dt = delta / 1000;
+    this.sunburst.rotation += dt * 0.22;
+    this.hazardStripe.tilePositionX += dt * 36;
+
+    for (const s of this.sparks) {
+      s.sprite.y -= s.speedY * dt;
+      s.sprite.x += s.driftX * dt;
+      if (s.sprite.y < -8) {
+        s.sprite.y = 436;
+        s.sprite.x = Math.random() * GAME_WIDTH;
+      }
+    }
+  }
 
   private createMenuButton(
     x: number,
@@ -220,7 +495,7 @@ export class TitleScene extends Phaser.Scene {
       .rectangle(x, y, w, h, fillColor)
       .setStrokeStyle(2, 0xffbd3e)
       .setInteractive({ useHandCursor: true });
-    this.add
+    const text = this.add
       .text(x, y, label, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '14px',
@@ -229,8 +504,14 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    bg.on('pointerover', () => bg.setScale(1.03));
-    bg.on('pointerout', () => bg.setScale(1));
+    bg.on('pointerover', () => {
+      bg.setScale(1.03);
+      text.setScale(1.03);
+    });
+    bg.on('pointerout', () => {
+      bg.setScale(1);
+      text.setScale(1);
+    });
     bg.on('pointerdown', onClick);
   }
 

@@ -42,7 +42,7 @@ const CHORD_VOICINGS: readonly (readonly [number, number, number])[] = [
   [196.0, 246.94, 293.66], // G
 ];
 
-const STEP_DURATION_SEC = 60 / 132 / 4; // 132 BPM, 16th notes
+const BASE_STEP_DURATION_SEC = 60 / 132 / 4; // 132 BPM, 16th notes
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -55,6 +55,7 @@ export class SoundEngine {
   private nextNoteTime = 0;
   private currentStep = 0;
   private musicPlaying = false;
+  private musicTempoMultiplier = 1;
   private lastClimbSoundAt = 0;
 
   constructor(initialSettings: AudioSettings) {
@@ -89,6 +90,10 @@ export class SoundEngine {
     this.schedulerTimer = window.setInterval(() => {
       this.scheduleMusicAhead();
     }, 35);
+  }
+
+  public setMusicTempoMultiplier(multiplier: number): void {
+    this.musicTempoMultiplier = Math.max(0.5, Math.min(2.0, multiplier));
   }
 
   public stopMusic(): void {
@@ -182,14 +187,15 @@ export class SoundEngine {
     if (ctx.state !== 'running') return;
     if (this.settings.muted || this.settings.musicVolume <= 0) return;
 
+    const stepDurationSec = BASE_STEP_DURATION_SEC / this.musicTempoMultiplier;
     while (this.nextNoteTime < ctx.currentTime + 0.14) {
-      this.scheduleStep(this.currentStep, this.nextNoteTime);
-      this.nextNoteTime += STEP_DURATION_SEC;
+      this.scheduleStep(this.currentStep, this.nextNoteTime, stepDurationSec);
+      this.nextNoteTime += stepDurationSec;
       this.currentStep = (this.currentStep + 1) % 64;
     }
   }
 
-  private scheduleStep(step: number, time: number): void {
+  private scheduleStep(step: number, time: number, stepDurationSec: number): void {
     if (!this.musicBus) return;
     const vol = this.settings.musicVolume * 0.13;
     const bar = Math.floor(step / 16);
@@ -210,25 +216,25 @@ export class SoundEngine {
     if (step % 2 === 0) {
       const root = BASS_ROOTS[bar] ?? 110;
       const freq = beatStep % 4 === 2 ? root * 2 : root;
-      this.playNoteAt(time, freq, STEP_DURATION_SEC * 1.5, 'triangle', vol * 0.95, this.musicBus);
+      this.playNoteAt(time, freq, stepDurationSec * 1.5, 'triangle', vol * 0.95, this.musicBus);
     }
 
     // 3. Warm synth pad chord at start of each bar
     if (beatStep === 0) {
       const chord = CHORD_VOICINGS[bar] ?? CHORD_VOICINGS[0]!;
       for (const freq of chord) {
-        this.playNoteAt(time, freq, STEP_DURATION_SEC * 14, 'sine', vol * 0.22, this.musicBus);
+        this.playNoteAt(time, freq, stepDurationSec * 14, 'sine', vol * 0.22, this.musicBus);
       }
     }
 
     // 4. Catchy synth lead
     const leadFreq = LEAD_PATTERN[step];
     if (leadFreq) {
-      this.playNoteAt(time, leadFreq, STEP_DURATION_SEC * 1.65, 'sawtooth', vol * 0.38, this.musicBus);
+      this.playNoteAt(time, leadFreq, stepDurationSec * 1.65, 'sawtooth', vol * 0.38, this.musicBus);
       this.playNoteAt(
         time,
         leadFreq * 1.004,
-        STEP_DURATION_SEC * 1.65,
+        stepDurationSec * 1.65,
         'triangle',
         vol * 0.42,
         this.musicBus,

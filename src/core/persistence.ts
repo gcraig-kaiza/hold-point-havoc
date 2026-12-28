@@ -26,6 +26,7 @@ export interface LifetimeStats {
   readonly totalClipboardsCollected: number;
   readonly highestLevelReached: number;
   readonly arcadeUnlocked: boolean;
+  readonly bestLevelTimeRemainingSec?: Readonly<Record<string, number>>;
 }
 
 export interface SaveData {
@@ -69,6 +70,7 @@ export function createDefaultSaveData(): SaveData {
       totalClipboardsCollected: 0,
       highestLevelReached: 1,
       arcadeUnlocked: false,
+      bestLevelTimeRemainingSec: {},
     },
   };
 }
@@ -77,6 +79,17 @@ export function sanitizeInitials(raw: string): string {
   const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!cleaned) return 'BAZ';
   return cleaned.slice(0, 3).padEnd(3, 'X');
+}
+
+function sanitizeBestTimes(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+      result[k] = Math.floor(v);
+    }
+  }
+  return result;
 }
 
 function clampUnit(value: unknown, fallback: number): number {
@@ -161,6 +174,7 @@ export function parseSaveData(raw: string | null): SaveData {
             : 1,
         arcadeUnlocked:
           typeof statsRaw.arcadeUnlocked === 'boolean' ? statsRaw.arcadeUnlocked : false,
+        bestLevelTimeRemainingSec: sanitizeBestTimes(statsRaw.bestLevelTimeRemainingSec),
       },
     };
   } catch {

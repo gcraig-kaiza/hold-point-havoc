@@ -12,6 +12,8 @@ export class HudScene extends Phaser.Scene {
   private levelText!: Phaser.GameObjects.Text;
   private reqText!: Phaser.GameObjects.Text;
   private powerUpText!: Phaser.GameObjects.Text;
+  private powerUpBarBg!: Phaser.GameObjects.Rectangle;
+  private powerUpBarFill!: Phaser.GameObjects.Rectangle;
   private lastWarningSecond = -1;
 
   constructor() {
@@ -69,7 +71,7 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
 
     this.powerUpText = this.add
-      .text(644, HUD_HEIGHT / 2, '', {
+      .text(644, HUD_HEIGHT / 2 - 4, '', {
         fontFamily: 'monospace',
         fontSize: '12px',
         fontStyle: 'bold',
@@ -77,8 +79,17 @@ export class HudScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5);
 
+    this.powerUpBarBg = this.add
+      .rectangle(644, HUD_HEIGHT / 2 + 10, 110, 4, 0x0f172a)
+      .setOrigin(0, 0.5)
+      .setVisible(false);
+    this.powerUpBarFill = this.add
+      .rectangle(644, HUD_HEIGHT / 2 + 10, 110, 4, 0x22c55e)
+      .setOrigin(0, 0.5)
+      .setVisible(false);
+
     this.timeText = this.add
-      .text(856, HUD_HEIGHT / 2, 'TIME 120', {
+      .text(856, HUD_HEIGHT / 2, 'TIME 100', {
         fontFamily: 'monospace',
         fontSize: '15px',
         fontStyle: 'bold',
@@ -90,7 +101,7 @@ export class HudScene extends Phaser.Scene {
       .rectangle(912, HUD_HEIGHT / 2, 72, 28, 0x172b3a)
       .setStrokeStyle(1.5, 0x64748b)
       .setInteractive({ useHandCursor: true });
-    this.add
+    const pauseLbl = this.add
       .text(912, HUD_HEIGHT / 2, 'PAUSE', {
         fontFamily: 'monospace',
         fontSize: '12px',
@@ -99,6 +110,14 @@ export class HudScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    pauseBg.on('pointerover', () => {
+      pauseBg.setScale(1.04);
+      pauseLbl.setScale(1.04);
+    });
+    pauseBg.on('pointerout', () => {
+      pauseBg.setScale(1);
+      pauseLbl.setScale(1);
+    });
     pauseBg.on('pointerdown', () => {
       if (this.scene.isActive('GameScene') && !gameContext.session.isPaused) {
         this.scene.get('GameScene').events.emit('request-pause');
@@ -136,13 +155,22 @@ export class HudScene extends Phaser.Scene {
     const def = s.getDefectsIdentifiedCount();
     const defReq = level.holdPoint.requiredDefects;
     this.reqText.setText(`CB:${cb}/${cbReq}  DEF:${def}/${defReq}`);
+    this.reqText.setColor(cb >= cbReq && def >= defReq ? '#22c55e' : '#fdf4db');
 
     if (s.activePowerUp) {
       const rem = (s.activePowerUp.remainingMs / 1000).toFixed(1);
       const shortName = s.activePowerUp.type.replace('_', ' ').toUpperCase().slice(0, 12);
+      const ratio = Math.max(
+        0,
+        Math.min(1, s.activePowerUp.remainingMs / Math.max(1, s.activePowerUp.durationMs)),
+      );
       this.powerUpText.setText(`${shortName} ${rem}s`);
+      this.powerUpBarBg.setVisible(true);
+      this.powerUpBarFill.setVisible(true).setDisplaySize(110 * ratio, 4);
     } else {
       this.powerUpText.setText('');
+      this.powerUpBarBg.setVisible(false);
+      this.powerUpBarFill.setVisible(false);
     }
   }
 }

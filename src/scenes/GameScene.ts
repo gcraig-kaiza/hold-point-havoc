@@ -12,7 +12,9 @@ import {
   DEADLINE_DAVE_LINES,
   BODGY_BRUCE_LINES,
   SAFETY_SHAZZA_LINES,
+  getDaveAngerTier,
   pickRandomLine,
+  type DaveAngerTier,
 } from '../core/dialogue.ts';
 import type {
   CollectibleDef,
@@ -28,7 +30,7 @@ import { gameContext } from '../game/gameContext.ts';
 import { HazardManager } from '../game/hazardManager.ts';
 import { InputController } from '../game/inputController.ts';
 import { PlayerController } from '../game/playerController.ts';
-import { getLevelByIndex } from '../levels/index.ts';
+import { CAMPAIGN_LEVELS, getLevelByIndex } from '../levels/index.ts';
 
 interface RuntimeMovingPlatform {
   readonly def: MovingPlatformDef;
@@ -62,6 +64,66 @@ interface RuntimePowerUp {
   readonly sprite: Phaser.Physics.Arcade.Sprite;
 }
 
+const DAVE_ANGER_STYLES: Record<
+  DaveAngerTier,
+  {
+    speaker: string;
+    bubbleBg: string;
+    bubbleText: string;
+    tint: number;
+    badge: string;
+    badgeColor: string;
+    chatterMs: number;
+    daveWeight: number;
+    tempoMultiplier: number;
+  }
+> = {
+  strict: {
+    speaker: 'Dave',
+    bubbleBg: '#fef08a',
+    bubbleText: '#0f172a',
+    tint: 0xffffff,
+    badge: '',
+    badgeColor: '#fef08a',
+    chatterMs: 8500,
+    daveWeight: 0.25,
+    tempoMultiplier: 1.0,
+  },
+  impatient: {
+    speaker: 'Dave',
+    bubbleBg: '#fed7aa',
+    bubbleText: '#0f172a',
+    tint: 0xffd5d5,
+    badge: '!',
+    badgeColor: '#fb923c',
+    chatterMs: 7000,
+    daveWeight: 0.45,
+    tempoMultiplier: 1.12,
+  },
+  angry: {
+    speaker: 'ANGRY DAVE',
+    bubbleBg: '#fca5a5',
+    bubbleText: '#450a0a',
+    tint: 0xff9999,
+    badge: '!!',
+    badgeColor: '#f87171',
+    chatterMs: 5500,
+    daveWeight: 0.65,
+    tempoMultiplier: 1.26,
+  },
+  furious: {
+    speaker: 'FURIOUS DAVE',
+    bubbleBg: '#ef4444',
+    bubbleText: '#ffffff',
+    tint: 0xff5555,
+    badge: '!!!',
+    badgeColor: '#ef4444',
+    chatterMs: 4000,
+    daveWeight: 0.8,
+    tempoMultiplier: 1.42,
+  },
+};
+
 export class GameScene extends Phaser.Scene {
   private level!: LevelDefinition;
   private inputCtrl!: InputController;
@@ -78,10 +140,15 @@ export class GameScene extends Phaser.Scene {
 
   private holdPointSprite!: Phaser.GameObjects.Sprite;
   private holdPointLabel!: Phaser.GameObjects.Text;
+  private holdPointReadyBeacon!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
   private speechBubble!: Phaser.GameObjects.Text;
   private speechTimerMs = 0;
   private npcChatterTimerMs = 4500;
+  private daveAngerTier: DaveAngerTier = 'strict';
+  private daveAngerBadge: Phaser.GameObjects.Text | null = null;
+  private daveAnimTimeMs = 0;
+  private daveLookTimerMs = 2200;
   private crtOverlay: Phaser.GameObjects.Graphics | null = null;
   private levelEnding = false;
 
@@ -97,6 +164,11 @@ export class GameScene extends Phaser.Scene {
     this.defects = [];
     this.powerUps = [];
     this.npcSprites = [];
+    this.daveAngerTier = 'strict';
+    this.daveAngerBadge = null;
+    this.daveAnimTimeMs = 0;
+    this.daveLookTimerMs = 2200;
+    this.npcChatterTimerMs = 4500;
 
     const session = gameContext.session;
     this.level = getLevelByIndex(session.currentLevelIndex);
@@ -218,6 +290,10 @@ export class GameScene extends Phaser.Scene {
     this.events.on('crt-toggled', this.syncCrtVisibility, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
 
+    // Hidden testing shortcut: Ctrl + 1..4 jumps directly to that level
+    this.input.keyboard?.on('keydown', this.handleDebugLevelJump, this);
+
+    gameContext.sound.setMusicTempoMultiplier(DAVE_ANGER_STYLES.strict.tempoMultiplier);
     gameContext.sound.startMusic();
   }
 
@@ -379,6 +455,19 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(13);
+
+    this.holdPointReadyBeacon = this.add
+      .text(GAME_WIDTH / 2, PLAY_TOP + 48, '', {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#22c55e',
+        backgroundColor: '#0f172a',
+        padding: { x: 8, y: 3 },
+      })
+      .setOrigin(0.5)
+      .setDepth(68)
+      .setVisible(false);
   }
 
   private buildNpcs(): void {
@@ -387,6 +476,21 @@ export class GameScene extends Phaser.Scene {
         .sprite(npc.x, npc.y, `npc-${npc.role}`)
         .setDepth(11);
       this.npcSprites.push({ placement: npc, sprite });
+
+      if (npc.role === 'deadline_dave') {
+        this.daveAngerBadge = this.add
+          .text(npc.x, npc.y - 42, '', {
+            fontFamily: 'monospace',
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: '#fb923c',
+            backgroundColor: '#0f172a',
+            padding: { x: 3, y: 1 },
+          })
+          .setOrigin(0.5)
+          .setDepth(13)
+          .setVisible(false);
+      }
     }
   }
 
@@ -456,6 +560,17 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private resetUnstablePlatforms(): void {
+    for (const u of this.unstablePlatforms) {
+      u.state = 'solid';
+      u.timerMs = 0;
+      u.sprite.setPosition(u.baseX, u.def.y);
+      u.sprite.clearTint();
+      u.sprite.setVisible(true);
+      (u.sprite.body as Phaser.Physics.Arcade.Body).enable = true;
+    }
+  }
+
   private checkCollectiblesAndPowerUps(): void {
     const px = this.playerCtrl.sprite.x;
     const py = this.playerCtrl.sprite.y;
@@ -469,7 +584,16 @@ export class GameScene extends Phaser.Scene {
           item.sprite.setVisible(false);
           (item.sprite.body as Phaser.Physics.Arcade.Body).enable = false;
           gameContext.sound.playSfx('collect');
-          this.spawnFloatingText(item.sprite.x, item.sprite.y - 10, `+${res.points}`, '#facc15');
+          const comboTag =
+            res.comboCount > 1
+              ? ` x${(1 + (res.comboCount - 1) * 0.25).toFixed(2).replace(/\.00$/, '')}`
+              : '';
+          this.spawnFloatingText(
+            item.sprite.x,
+            item.sprite.y - 10,
+            `+${res.points}${comboTag}`,
+            res.comboCount > 1 ? '#38bdf8' : '#facc15',
+          );
           this.spawnParticles(item.sprite.x, item.sprite.y, 0xfacc15, 8);
           if (res.extraLifeAwarded) {
             gameContext.sound.playSfx('extraLife');
@@ -519,11 +643,15 @@ export class GameScene extends Phaser.Scene {
           nearbyDefect.sprite.setTexture('defect-fixed');
           this.playerCtrl.triggerInspectPose();
           gameContext.sound.playSfx('inspect');
+          const comboTag =
+            res.comboCount > 1
+              ? ` x${(1 + (res.comboCount - 1) * 0.25).toFixed(2).replace(/\.00$/, '')}`
+              : '';
           this.spawnFloatingText(
             nearbyDefect.sprite.x,
             nearbyDefect.sprite.y - 12,
-            `+${res.points}`,
-            '#22c55e',
+            `+${res.points}${comboTag}`,
+            res.comboCount > 1 ? '#38bdf8' : '#22c55e',
           );
           this.spawnParticles(nearbyDefect.sprite.x, nearbyDefect.sprite.y, 0x22c55e, 10);
           this.showSpeechBubble(`Bazza: "${nearbyDefect.def.comment}"`);
@@ -570,9 +698,25 @@ export class GameScene extends Phaser.Scene {
     if (check.allowed) {
       this.holdPointSprite.setTexture('hold-point-ready');
       this.holdPointLabel.setText('HOLD POINT READY!').setColor('#86efac');
+      const hp = this.level.holdPoint;
+      const dx = hp.x - this.playerCtrl.sprite.x;
+      const dy = hp.y - this.playerCtrl.sprite.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 64) {
+        const horiz = dx > 30 ? '→' : dx < -30 ? '←' : '';
+        const vert = dy < -30 ? '↑' : dy > 30 ? '↓' : '';
+        const arrow = `${vert}${horiz}` || '↑';
+        this.holdPointReadyBeacon
+          .setText(`HOLD POINT UNLOCKED ${arrow}`)
+          .setAlpha(Math.floor(this.time.now / 260) % 2 === 0 ? 1 : 0.65)
+          .setVisible(true);
+      } else {
+        this.holdPointReadyBeacon.setVisible(false);
+      }
     } else {
       this.holdPointSprite.setTexture('hold-point-locked');
       this.holdPointLabel.setText('HOLD POINT LOCKED').setColor('#fca5a5');
+      this.holdPointReadyBeacon.setVisible(false);
     }
   }
 
@@ -612,6 +756,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.showSpeechBubble(`Shazza: "${pickRandomLine(SAFETY_SHAZZA_LINES)}"`);
+    this.resetUnstablePlatforms();
     this.playerCtrl.respawnAt(this.level.playerSpawn.x, this.level.playerSpawn.y);
   }
 
@@ -630,8 +775,96 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    this.showSpeechBubble("Deadline Dave: \"Time's up! Back to the bottom, Bazza!\"");
+    const strictStyle = DAVE_ANGER_STYLES.strict;
+    this.daveAngerTier = 'strict';
+    gameContext.sound.setMusicTempoMultiplier(strictStyle.tempoMultiplier);
+
+    const furiousStyle = DAVE_ANGER_STYLES.furious;
+    this.showSpeechBubble(
+      "Deadline Dave: \"Time's up! Back to the bottom, Bazza!\"",
+      furiousStyle.bubbleBg,
+      furiousStyle.bubbleText,
+    );
+    this.resetUnstablePlatforms();
     this.playerCtrl.respawnAt(this.level.playerSpawn.x, this.level.playerSpawn.y);
+  }
+
+  private updateDaveAnger(deltaMs: number): boolean {
+    const dave = this.npcSprites.find((n) => n.placement.role === 'deadline_dave');
+    if (!dave) return false;
+
+    const session = gameContext.session;
+    const tier = getDaveAngerTier(session.timeRemainingMs, session.levelTimeLimitMs);
+    const style = DAVE_ANGER_STYLES[tier];
+
+    dave.sprite.setTint(style.tint);
+    this.daveAnimTimeMs += deltaMs;
+
+    let offsetX = 0;
+    let offsetY = 0;
+    if (tier === 'impatient') {
+      offsetY = Math.sin(this.daveAnimTimeMs / 180) > 0.7 ? -1.5 : 0;
+    } else if (tier === 'angry') {
+      const pacePhase = this.daveAnimTimeMs / 380;
+      offsetX = Math.sin(pacePhase) * 12;
+      offsetY = -Math.abs(Math.sin(this.daveAnimTimeMs / 140)) * 2.5;
+      dave.sprite.setFlipX(Math.cos(pacePhase) < 0);
+    } else if (tier === 'furious') {
+      const pacePhase = this.daveAnimTimeMs / 220;
+      offsetX = Math.sin(pacePhase) * 20;
+      offsetY = -Math.abs(Math.sin(this.daveAnimTimeMs / 95)) * 4;
+      dave.sprite.setFlipX(Math.cos(pacePhase) < 0);
+    }
+
+    if (tier === 'strict' || tier === 'impatient') {
+      this.daveLookTimerMs -= deltaMs;
+      if (this.daveLookTimerMs <= 0) {
+        dave.sprite.setFlipX(!dave.sprite.flipX);
+        this.daveLookTimerMs = 1800 + Math.random() * 1800;
+      }
+    }
+
+    dave.sprite.setPosition(dave.placement.x + offsetX, dave.placement.y + offsetY);
+    if (this.daveAngerBadge) {
+      if (style.badge) {
+        this.daveAngerBadge
+          .setText(style.badge)
+          .setColor(style.badgeColor)
+          .setPosition(dave.placement.x + offsetX, dave.placement.y - 42 + offsetY)
+          .setVisible(true);
+      } else {
+        this.daveAngerBadge.setVisible(false);
+      }
+    }
+
+    if (tier !== this.daveAngerTier) {
+      this.daveAngerTier = tier;
+      gameContext.sound.setMusicTempoMultiplier(style.tempoMultiplier);
+      this.showDaveLine(tier);
+      this.spawnDaveShockwave(dave.sprite.x, dave.sprite.y - 10, tier);
+      this.npcChatterTimerMs = style.chatterMs;
+      return true;
+    }
+    return false;
+  }
+
+  private spawnDaveShockwave(x: number, y: number, tier: DaveAngerTier): void {
+    const color = tier === 'furious' ? 0xef4444 : tier === 'angry' ? 0xf87171 : 0xfb923c;
+    const ring = this.add.circle(x, y, 10).setStrokeStyle(2.5, color, 0.9).setDepth(54);
+    this.tweens.add({
+      targets: ring,
+      scale: 4.2,
+      alpha: 0,
+      duration: 480,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+  }
+
+  private showDaveLine(tier: DaveAngerTier): void {
+    const style = DAVE_ANGER_STYLES[tier];
+    const line = pickRandomLine(DEADLINE_DAVE_LINES[tier]);
+    this.showSpeechBubble(`${style.speaker}: "${line}"`, style.bubbleBg, style.bubbleText);
   }
 
   private updateSpeechBubble(deltaMs: number): void {
@@ -642,17 +875,23 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    const escalated = this.updateDaveAnger(deltaMs);
+    if (escalated) return;
+
     this.npcChatterTimerMs -= deltaMs;
     if (this.npcChatterTimerMs <= 0 && this.npcSprites.length > 0) {
-      this.npcChatterTimerMs = 8500;
-      const picked =
+      const style = DAVE_ANGER_STYLES[this.daveAngerTier];
+      this.npcChatterTimerMs = style.chatterMs;
+
+      const hasDave = this.npcSprites.some((n) => n.placement.role === 'deadline_dave');
+      let picked =
         this.npcSprites[Math.floor(Math.random() * this.npcSprites.length)]?.placement.role;
+      if (hasDave && Math.random() < style.daveWeight) {
+        picked = 'deadline_dave';
+      }
+
       if (picked === 'deadline_dave') {
-        const urgent = gameContext.session.timeRemainingMs < 30000;
-        const line = pickRandomLine(
-          urgent ? DEADLINE_DAVE_LINES.urgent : DEADLINE_DAVE_LINES.idle,
-        );
-        this.showSpeechBubble(`Dave: "${line}"`);
+        this.showDaveLine(this.daveAngerTier);
       } else if (picked === 'bodgy_bruce') {
         this.showSpeechBubble(`Bruce: "${pickRandomLine(BODGY_BRUCE_LINES)}"`);
       } else if (picked === 'clipboard_kev') {
@@ -663,8 +902,15 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private showSpeechBubble(text: string): void {
-    this.speechBubble.setText(text).setVisible(true);
+  private showSpeechBubble(
+    text: string,
+    backgroundColor = '#fef08a',
+    color = '#0f172a',
+  ): void {
+    this.speechBubble
+      .setStyle({ backgroundColor, color })
+      .setText(text)
+      .setVisible(true);
     this.speechTimerMs = 2800;
   }
 
@@ -726,7 +972,23 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch('PauseScene');
   }
 
+  private handleDebugLevelJump(event: KeyboardEvent): void {
+    if (!event.ctrlKey || this.levelEnding || gameContext.session.isPaused) return;
+    const match = /^Digit([1-9])$/.exec(event.code);
+    if (!match) return;
+    const idx = Number.parseInt(match[1]!, 10) - 1;
+    if (idx < 0 || idx >= CAMPAIGN_LEVELS.length) return;
+
+    event.preventDefault();
+    gameContext.sound.playSfx('uiClick');
+    gameContext.session.currentLevelIndex = idx;
+    this.scene.stop('HudScene');
+    this.scene.restart();
+  }
+
   private cleanup(): void {
+    gameContext.sound.setMusicTempoMultiplier(1.0);
+    this.input.keyboard?.off('keydown', this.handleDebugLevelJump, this);
     this.events.off('request-pause', this.triggerPause, this);
     this.events.off('crt-toggled', this.syncCrtVisibility, this);
     this.inputCtrl?.destroy();

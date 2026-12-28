@@ -229,14 +229,29 @@ function drawBazzaPose(
   ctx.fillRect(26, 25, 2.5, 7);
 
   // Back arm
+  const backArmSwing =
+    pose === 'run0' || pose === 'run1'
+      ? -3
+      : pose === 'run2' || pose === 'run3'
+        ? 3
+        : 0;
+  const backArmX = 6 + (isClimb ? 1 : backArmSwing * 0.5);
   const backArmY =
-    pose === 'celebrate' ? 14 : isClimb ? (pose === 'climb0' ? 18 : 26) : 27;
+    pose === 'celebrate'
+      ? 12
+      : pose === 'jump'
+        ? 20
+        : isClimb
+          ? pose === 'climb0'
+            ? 17
+            : 25
+          : 25 + Math.abs(backArmSwing) * 0.4;
   ctx.fillStyle = '#ff7b29';
-  roundRect(ctx, 8, backArmY, 5, 5, 2);
+  roundRect(ctx, backArmX, backArmY, 5.5, 6.5, 2.5);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f8ad68';
-  roundRect(ctx, 8, backArmY + 4, 5, 5, 2);
+  roundRect(ctx, backArmX + 0.5, backArmY + 5.5, 4.5, 6.5, 2);
   ctx.fill();
   ctx.stroke();
 
@@ -331,9 +346,41 @@ function drawBazzaPose(
     roundRect(ctx, boardX + 4, boardY + 0.5, 5, 3, 1);
     ctx.fill();
 
+    const handX = boardX - 2;
+    const handY = boardY + 7;
+    const shoulderX = 25;
+    const shoulderY = 27 + bob;
+
+    // Front arm connecting shoulder to clipboard hand
+    ctx.strokeStyle = INK;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY);
+    ctx.lineTo(handX + 2, handY + 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff7b29';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY);
+    ctx.lineTo((shoulderX + handX + 2) / 2, (shoulderY + handY + 2) / 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f8ad68';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo((shoulderX + handX + 2) / 2, (shoulderY + handY + 2) / 2);
+    ctx.lineTo(handX + 2, handY + 2);
+    ctx.stroke();
+
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+
     // Hand
     ctx.fillStyle = '#f8ad68';
-    roundRect(ctx, boardX - 2, boardY + 7, 5, 4.5, 2);
+    roundRect(ctx, handX, handY, 5, 4.5, 2);
     ctx.fill();
     ctx.stroke();
   } else {
@@ -428,8 +475,27 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
       ctx.fill();
       ctx.stroke();
 
+      // Left & Right Arms
+      ctx.fillStyle = npc.shirt;
+      roundRect(ctx, 5.5, 25, 5.5, 7, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8ad68';
+      roundRect(ctx, 6, 31, 4.5, 7, 2);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.fillStyle = npc.shirt;
       roundRect(ctx, 10, 24, 24, 15, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = npc.shirt;
+      roundRect(ctx, 33, 25, 5.5, 7, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8ad68';
+      roundRect(ctx, 33.5, 31, 4.5, 7, 2);
       ctx.fill();
       ctx.stroke();
 
@@ -1116,12 +1182,60 @@ function drawHeroBazza(
       ctx.fill();
       ctx.stroke();
     } else {
-      // Confident hand on hip
-      roundRect(ctx, 32, 96, 20, 24, 8);
+      // Holding a flaky Aussie sausage roll in the left hand
+      roundRect(ctx, 29, 96, 21, 22, 8);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#f8ad68';
-      roundRect(ctx, 34, 116, 18, 22, 7);
+      roundRect(ctx, 18, 102, 20, 16, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sausage roll angled in hand
+      ctx.save();
+      ctx.translate(22, 98);
+      ctx.rotate(-0.45);
+      // Pastry body
+      ctx.fillStyle = '#eab308';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      roundRect(ctx, -10, -24, 20, 34, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Flaky pastry score lines
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -16);
+      ctx.lineTo(6, -12);
+      ctx.moveTo(-6, -7);
+      ctx.lineTo(6, -3);
+      ctx.stroke();
+      // Meat filling peeking out the top
+      ctx.fillStyle = '#78350f';
+      roundRect(ctx, -7, -26, 14, 6, 3);
+      ctx.fill();
+      // Tomato sauce squiggle on top
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-5, -24);
+      ctx.quadraticCurveTo(0, -28, 5, -23);
+      ctx.stroke();
+      // White paper servo sleeve around bottom half
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, -10.5, -2, 21, 14, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Fingers gripping the wrapper
+      ctx.fillStyle = '#f8ad68';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.8;
+      roundRect(ctx, 16, 102, 13, 12, 5);
       ctx.fill();
       ctx.stroke();
     }

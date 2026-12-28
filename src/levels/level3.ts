@@ -13,7 +13,7 @@ export const LEVEL_3: LevelDefinition = {
     requiredClipboards: 3,
     requiredDefects: 2,
   },
-  timeLimitSeconds: 130,
+  timeLimitSeconds: 100,
   newHazardsIntro: ['Unstable Platforms', 'Leaking Concrete Buckets', 'Multi-Route Pier Traversal'],
   platforms: [
     { id: 'l3-ground-left', x: 160, y: 526, width: 290, height: 28, type: 'steel_beam' },

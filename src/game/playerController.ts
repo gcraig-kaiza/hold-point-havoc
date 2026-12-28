@@ -90,10 +90,12 @@ export class PlayerController {
     this.activeLadder = null;
     this.coyoteRemainingMs = 0;
     this.jumpBufferRemainingMs = 0;
+    this.ridingPlatformDeltaX = 0;
+    this.ridingPlatformDeltaY = 0;
+    this.wasJumpHeld = false;
     this.celebrateAnim = false;
     this.body.setAllowGravity(true);
-    this.body.setVelocity(0, 0);
-    this.sprite.setPosition(x, y);
+    this.body.reset(x, y);
   }
 
   public update(

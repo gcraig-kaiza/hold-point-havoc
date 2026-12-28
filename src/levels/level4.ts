@@ -13,7 +13,7 @@ export const LEVEL_4: LevelDefinition = {
     requiredClipboards: 4,
     requiredDefects: 3,
   },
-  timeLimitSeconds: 118,
+  timeLimitSeconds: 100,
   newHazardsIntro: ['Patrolling Excavators', 'Full-Site Chaos', 'Mandatory Pre-Pour Sign-Off'],
   platforms: [
     { id: 'l4-ground', x: 480, y: 526, width: 928, height: 28, type: 'steel_beam' },
