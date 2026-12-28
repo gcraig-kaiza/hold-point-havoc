@@ -1,30 +1,50 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../core/config.ts';
-import { qualifiesForHighScore, sanitizeInitials } from '../core/persistence.ts';
+import { qualifiesForHighScore } from '../core/persistence.ts';
 import { formatScore } from '../core/scoring.ts';
 import { gameContext } from '../game/gameContext.ts';
 import { getLevelByIndex } from '../levels/index.ts';
 
-const CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const NCR_INSPECTOR_DESCS = [
+  'Licensed to Mullet',
+  'Certified Snag Inspector',
+  'Take 5 Enthusiast',
+  'Spirit Level Whisperer',
+  'Zero Defects... Usually',
+  'Chief ITP Signer-Offer',
+] as const;
+
+const NCR_CORRECTIVE_ACTIONS = [
+  'More iced coffee & fewer smoko breaks.',
+  'Issue Bunnings snag & re-do Take 5.',
+  'Blame Bodgy Bruce & re-pour the slab.',
+  'Verify hard hat before swooping season.',
+  'Tape zip-ties to the hard hat immediately.',
+  "Confiscate Dave's megaphone until smoko.",
+  'Replace spirit level bubble (it escaped).',
+  'Reclassify defect as "architectural feature".',
+] as const;
+
+const NCR_STAMPS = [
+  'POUR STARTED\nANYWAY',
+  '0 DAYS SINCE\nLAST INCIDENT',
+  "SHE'LL BE\nRIGHT",
+  'VARIATION\nCLAIM FILED',
+  'BLAME BODGY\nBRUCE',
+  'NO TAKE 5\nFOUND',
+] as const;
+
+function pickOne<T>(items: readonly T[]): T {
+  return items[Math.floor(Math.random() * items.length)] ?? items[0]!;
+}
 
 export class GameOverScene extends Phaser.Scene {
-  private chars = ['B', 'A', 'Z'];
-  private activeSlot = 0;
-  private slotTexts: Phaser.GameObjects.Text[] = [];
-  private slotBoxes: Phaser.GameObjects.Rectangle[] = [];
-  private submitted = false;
-
   constructor() {
     super('GameOverScene');
   }
 
   public create(): void {
     gameContext.sound.stopMusic();
-    this.submitted = false;
-    this.chars = ['B', 'A', 'Z'];
-    this.activeSlot = 0;
-    this.slotTexts = [];
-    this.slotBoxes = [];
 
     const session = gameContext.session;
     const highestLevel = Math.max(
@@ -38,6 +58,7 @@ export class GameOverScene extends Phaser.Scene {
       gameContext.saveData.highScores,
     );
     if (qualified) {
+      gameContext.submitHighScore('BAZ', session.score, highestLevel);
       gameContext.sound.playSfx('highScore');
     } else {
       gameContext.sound.playSfx('gameOver');
@@ -46,189 +67,159 @@ export class GameOverScene extends Phaser.Scene {
     this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x10222f);
 
     this.add
-      .text(GAME_WIDTH / 2, 64, "YOU'VE BEEN NCR'D!", {
+      .text(GAME_WIDTH / 2, 48, "YOU'VE BEEN NCR'D!", {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '36px',
+        fontSize: '34px',
         fontStyle: 'bold',
         color: '#ef4444',
       })
       .setOrigin(0.5);
 
+    const levelInfo = getLevelByIndex(session.currentLevelIndex);
     this.add
-      .text(GAME_WIDTH / 2, 114, `FINAL SCORE: ${formatScore(session.score)}   |   HIGHEST LEVEL: ${highestLevel}`, {
-        fontFamily: 'monospace',
-        fontSize: '18px',
-        fontStyle: 'bold',
-        color: '#ffbd3e',
-      })
+      .text(
+        GAME_WIDTH / 2,
+        88,
+        `FINAL SCORE: ${formatScore(session.score)}   |   HIGHEST LEVEL: ${highestLevel}   |   NCR #404-BAZ`,
+        {
+          fontFamily: 'monospace',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffbd3e',
+        },
+      )
       .setOrigin(0.5);
 
     if (qualified) {
-      this.buildInitialsPicker(session.score, highestLevel);
-    } else {
       this.add
-        .text(GAME_WIDTH / 2, 230, 'Deadline Dave started the concrete pour anyway...', {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '16px',
-          color: '#cbd5e1',
+        .text(GAME_WIDTH / 2, 118, '★ NEW HIGH SCORE! ★', {
+          fontFamily: 'monospace',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#22c55e',
         })
         .setOrigin(0.5);
     }
 
+    this.buildNcrReportCard(session.lastNcrCause, highestLevel, levelInfo.name);
+    this.buildNavButtons();
+  }
+
+  private buildNavButtons(): void {
     this.createBtn(GAME_WIDTH / 2 - 130, 464, 220, 'RETRY', 0xf97316, () => {
-      this.autoSubmitIfNeeded(qualified, session.score, highestLevel);
       gameContext.sound.playSfx('uiClick');
       gameContext.session.startNewGame(false, gameContext.session.highScore);
       this.scene.start('LevelIntroScene');
     });
 
     this.createBtn(GAME_WIDTH / 2 + 130, 464, 220, 'RETURN TO TITLE', 0x172b3a, () => {
-      this.autoSubmitIfNeeded(qualified, session.score, highestLevel);
       gameContext.sound.playSfx('uiClick');
       this.scene.start('TitleScene');
     });
   }
 
-  private buildInitialsPicker(score: number, highestLevel: number): void {
-    this.add
-      .text(GAME_WIDTH / 2, 174, 'NEW HIGH SCORE! ENTER INITIALS:', {
-        fontFamily: 'monospace',
-        fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#22c55e',
-      })
-      .setOrigin(0.5);
+  private buildNcrReportCard(
+    cause: string,
+    highestLevel: number,
+    levelName: string,
+  ): Phaser.GameObjects.GameObject[] {
+    const objs: Phaser.GameObjects.GameObject[] = [];
+    const cx = GAME_WIDTH / 2;
+    const cy = 266;
+    const w = 680;
+    const h = 252;
 
-    const startX = GAME_WIDTH / 2 - 70;
-    for (let i = 0; i < 3; i++) {
-      const x = startX + i * 70;
-      const upBtn = this.add
-        .text(x, 218, '▲', {
+    // Paper NCR form backdrop
+    objs.push(this.add.rectangle(cx + 4, cy + 4, w, h, 0x020617, 0.55));
+    objs.push(this.add.rectangle(cx, cy, w, h, 0xfefce8).setStrokeStyle(2.5, 0x475569));
+
+    // Dark Assure header bar
+    objs.push(this.add.rectangle(cx, cy - h / 2 + 20, w, 40, 0x1e293b));
+    objs.push(
+      this.add
+        .text(cx - w / 2 + 18, cy - h / 2 + 20, 'ASSURE QA  —  NON-CONFORMANCE REPORT', {
           fontFamily: 'monospace',
-          fontSize: '20px',
-          color: '#ffbd3e',
-        })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
-
-      const slotBox = this.add
-        .rectangle(x, 260, 48, 48, 0x172b3a)
-        .setStrokeStyle(2, i === this.activeSlot ? 0xffbd3e : 0x334155);
-
-      const slotText = this.add
-        .text(x, 260, this.chars[i] ?? 'A', {
-          fontFamily: 'monospace',
-          fontSize: '30px',
+          fontSize: '14px',
           fontStyle: 'bold',
-          color: '#fdf4db',
+          color: '#facc15',
         })
-        .setOrigin(0.5);
-
-      const downBtn = this.add
-        .text(x, 302, '▼', {
+        .setOrigin(0, 0.5),
+    );
+    objs.push(
+      this.add
+        .text(cx + w / 2 - 18, cy - h / 2 + 20, 'STATUS: OPEN', {
           fontFamily: 'monospace',
-          fontSize: '20px',
-          color: '#ffbd3e',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#f87171',
         })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
+        .setOrigin(1, 0.5),
+    );
 
-      upBtn.on('pointerdown', () => {
-        this.activeSlot = i;
-        this.updateActiveSlotHighlight();
-        this.cycleChar(i, 1);
-      });
-      downBtn.on('pointerdown', () => {
-        this.activeSlot = i;
-        this.updateActiveSlotHighlight();
-        this.cycleChar(i, -1);
-      });
-      this.slotBoxes.push(slotBox);
-      this.slotTexts.push(slotText);
+    const corrective = pickOne(NCR_CORRECTIVE_ACTIONS);
+    const inspectorDesc = gameContext.session.megaMulletMode
+      ? 'Mullet Class: MEGA'
+      : pickOne(NCR_INSPECTOR_DESCS);
+    const stampText = pickOne(NCR_STAMPS);
+
+    const rows: Array<[string, string]> = [
+      ['INSPECTOR:', `Bazza  (${inspectorDesc})`],
+      ['LOCATION:', `Level ${highestLevel} — ${levelName}`],
+      ['CAUSE OF DELAY:', cause],
+      ['CORRECTIVE ACTION:', corrective],
+      ['SIGNED OFF BY:', 'Deadline Dave (Furious)'],
+    ];
+
+    let rowY = cy - h / 2 + 64;
+    for (const [label, value] of rows) {
+      objs.push(
+        this.add
+          .text(cx - w / 2 + 22, rowY, label, {
+            fontFamily: 'monospace',
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: '#334155',
+          })
+          .setOrigin(0, 0.5),
+      );
+
+      objs.push(
+        this.add
+          .text(cx - w / 2 + 188, rowY, value, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '14px',
+            fontStyle: 'bold',
+            color: '#0f172a',
+            wordWrap: { width: 470 },
+          })
+          .setOrigin(0, 0.5),
+      );
+
+      objs.push(
+        this.add
+          .line(0, 0, cx - w / 2 + 22, rowY + 18, cx + w / 2 - 22, rowY + 18, 0xcbd5e1, 0.8)
+          .setOrigin(0),
+      );
+      rowY += 36;
     }
 
-    const saveBtn = this.add
-      .rectangle(GAME_WIDTH / 2, 368, 200, 40, 0x16a34a)
-      .setStrokeStyle(2, 0xffbd3e)
-      .setInteractive({ useHandCursor: true });
-    const saveLbl = this.add
-      .text(GAME_WIDTH / 2, 368, 'SAVE SCORE', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '15px',
+    // Tilted red stamp
+    const stamp = this.add
+      .text(cx + w / 2 - 115, cy + h / 2 - 42, stampText, {
+        fontFamily: 'monospace',
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: '#fdf4db',
+        color: '#dc2626',
+        align: 'center',
+        backgroundColor: '#fee2e2',
+        padding: { x: 8, y: 4 },
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setAngle(-11);
+    stamp.setAlpha(0.9);
+    objs.push(stamp);
 
-    const submitScore = (): void => {
-      if (this.submitted) return;
-      this.submitted = true;
-      const initials = sanitizeInitials(this.chars.join(''));
-      gameContext.submitHighScore(initials, score, highestLevel);
-      gameContext.sound.playSfx('collect');
-      saveLbl.setText('SAVED!');
-      saveBtn.setFillStyle(0x334155);
-    };
-
-    saveBtn.on('pointerdown', submitScore);
-
-    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-      if (this.submitted) return;
-      if (event.key === 'Enter') {
-        submitScore();
-        return;
-      }
-      if (event.key === 'ArrowLeft') {
-        this.activeSlot = (this.activeSlot + 2) % 3;
-        this.updateActiveSlotHighlight();
-        return;
-      }
-      if (event.key === 'ArrowRight') {
-        this.activeSlot = (this.activeSlot + 1) % 3;
-        this.updateActiveSlotHighlight();
-        return;
-      }
-      if (event.key === 'ArrowUp') {
-        this.cycleChar(this.activeSlot, 1);
-        return;
-      }
-      if (event.key === 'ArrowDown') {
-        this.cycleChar(this.activeSlot, -1);
-        return;
-      }
-      const key = event.key.toUpperCase();
-      if (/^[A-Z0-9]$/.test(key)) {
-        this.chars[this.activeSlot] = key;
-        this.slotTexts[this.activeSlot]?.setText(key);
-        this.activeSlot = (this.activeSlot + 1) % 3;
-        this.updateActiveSlotHighlight();
-      } else if (event.key === 'Backspace') {
-        this.activeSlot = (this.activeSlot + 2) % 3;
-        this.updateActiveSlotHighlight();
-      }
-    });
-  }
-
-  private updateActiveSlotHighlight(): void {
-    this.slotBoxes.forEach((box, idx) => {
-      box.setStrokeStyle(2, idx === this.activeSlot ? 0xffbd3e : 0x334155);
-    });
-  }
-
-  private cycleChar(slot: number, delta: number): void {
-    const current = this.chars[slot] ?? 'A';
-    const idx = CHARSET.indexOf(current);
-    const nextIdx = ((idx === -1 ? 0 : idx) + delta + CHARSET.length) % CHARSET.length;
-    const ch = CHARSET[nextIdx] ?? 'A';
-    this.chars[slot] = ch;
-    this.slotTexts[slot]?.setText(ch);
-  }
-
-  private autoSubmitIfNeeded(qualified: boolean, score: number, highestLevel: number): void {
-    if (qualified && !this.submitted) {
-      this.submitted = true;
-      gameContext.submitHighScore(sanitizeInitials(this.chars.join('')), score, highestLevel);
-    }
+    return objs;
   }
 
   private createBtn(
@@ -238,7 +229,7 @@ export class GameOverScene extends Phaser.Scene {
     label: string,
     color: number,
     onClick: () => void,
-  ): void {
+  ): Phaser.GameObjects.GameObject[] {
     const bg = this.add
       .rectangle(x, y, w, 44, color)
       .setStrokeStyle(2, 0xffbd3e)
@@ -260,5 +251,6 @@ export class GameOverScene extends Phaser.Scene {
       txt.setScale(1);
     });
     bg.on('pointerdown', onClick);
+    return [bg, txt];
   }
 }

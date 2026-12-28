@@ -67,6 +67,7 @@ export class GameSession {
   public tookDamageThisLevel = false;
   public levelScoreEarned = 0;
   public hasHardHatInLevel = false;
+  public lastNcrCause = 'Deadline Dave started the concrete pour anyway.';
 
   private readonly scoring: ScoringConfig;
   private readonly livesConfig: LivesConfig;
@@ -117,6 +118,7 @@ export class GameSession {
     this.tookDamageThisLevel = false;
     this.levelScoreEarned = 0;
     this.hasHardHatInLevel = false;
+    this.lastNcrCause = 'Deadline Dave started the concrete pour anyway.';
     this.collectedIds.clear();
     this.collectedClipboardIds.clear();
     this.inspectedDefectIds.clear();
@@ -138,6 +140,7 @@ export class GameSession {
     this.tookDamageThisLevel = false;
     this.levelScoreEarned = 0;
     this.hasHardHatInLevel = false;
+    this.lastNcrCause = 'Deadline Dave started the concrete pour anyway.';
     this.collectedIds.clear();
     this.collectedClipboardIds.clear();
     this.inspectedDefectIds.clear();

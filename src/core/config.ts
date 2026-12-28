@@ -38,7 +38,7 @@ export interface LivesConfig {
 }
 
 export const DEFAULT_LIVES_CONFIG: LivesConfig = {
-  initialLives: 3,
+  initialLives: 1,
   maxLives: 5,
   extraLifeThresholds: [10000, 25000, 50000, 100000],
   respawnInvincibilityMs: 2200,

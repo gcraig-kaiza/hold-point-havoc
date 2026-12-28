@@ -854,6 +854,8 @@ export class GameScene extends Phaser.Scene {
     const res = gameContext.session.applyDamage(fellOutOfBounds);
     if (!res.damaged) return;
 
+    gameContext.session.lastNcrCause = this.describeNcrCause(fellOutOfBounds, hazardSprite);
+
     gameContext.sound.playSfx('damage');
     gameContext.sound.setMusicTempoMultiplier(
       res.gameOver
@@ -882,6 +884,8 @@ export class GameScene extends Phaser.Scene {
 
   private handleTimeExpired(): void {
     if (this.levelEnding) return;
+    gameContext.session.lastNcrCause =
+      'Concrete went off in the truck while Bazza inspected.';
     const res = gameContext.session.handleTimeExpired();
     gameContext.sound.playSfx('damage');
     this.cameras.main.shake(200, 0.014);
@@ -1036,6 +1040,33 @@ export class GameScene extends Phaser.Scene {
       ease: 'Cubic.easeOut',
       onComplete: () => ring.destroy(),
     });
+  }
+
+  private describeNcrCause(
+    fellOutOfBounds: boolean,
+    hazardSprite?: Phaser.Physics.Arcade.Sprite,
+  ): string {
+    if (fellOutOfBounds) {
+      return 'Bazza stepped off the scaffolding into thin air.';
+    }
+    switch (hazardSprite?.texture.key) {
+      case 'hazard-pipe':
+        return 'Bazza got bowled over by an unsecured concrete pipe.';
+      case 'hazard-wheelbarrow':
+        return "Flattened by Bodgy Bruce's runaway wheelbarrow.";
+      case 'hazard-spanner':
+        return 'Dropped spanner from height (no tool lanyard).';
+      case 'hazard-crane-load':
+        return 'Swinging crane load collected Bazza mid-stride.';
+      case 'hazard-concrete-drip':
+        return 'Leaking concrete bucket turned Bazza into a statue.';
+      case 'hazard-excavator':
+        return 'Bazza lost a game of chicken with an excavator.';
+      case 'hazard-magpie':
+        return 'Swooping magpie enforced no-fly zone (no hard hat).';
+      default:
+        return 'Site hazard breach during active concrete pour.';
+    }
   }
 
   private getEffectiveTempoMultiplier(baseTempo: number): number {

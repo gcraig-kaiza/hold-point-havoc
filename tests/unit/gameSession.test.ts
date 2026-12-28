@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_LIVES_CONFIG, DEFAULT_SCORING_CONFIG } from '../../src/core/config.ts';
 import { GameSession } from '../../src/core/gameSession.ts';
 import { CAMPAIGN_LEVELS } from '../../src/levels/index.ts';
 import { LEVEL_1 } from '../../src/levels/level1.ts';
 import { LEVEL_2 } from '../../src/levels/level2.ts';
+
+function createThreeLifeSession(): GameSession {
+  return new GameSession(0, DEFAULT_SCORING_CONFIG, {
+    ...DEFAULT_LIVES_CONFIG,
+    initialLives: 3,
+  });
+}
 
 describe('GameSession', () => {
   it('prevents duplicate collectible rewards and repeated defect inspections', () => {
@@ -28,7 +36,7 @@ describe('GameSession', () => {
   });
 
   it('retains collected items and inspections after taking damage', () => {
-    const session = new GameSession(0);
+    const session = createThreeLifeSession();
     session.startNewGame();
     session.loadLevel(LEVEL_1);
 
@@ -47,7 +55,7 @@ describe('GameSession', () => {
   });
 
   it('grants respawn invincibility and blocks damage until it expires', () => {
-    const session = new GameSession(0);
+    const session = createThreeLifeSession();
     session.startNewGame();
     session.loadLevel(LEVEL_1);
 
@@ -64,7 +72,7 @@ describe('GameSession', () => {
   });
 
   it('activates power-ups, applies multipliers/shields, expires them, and still punishes out-of-bounds falls', () => {
-    const session = new GameSession(0);
+    const session = createThreeLifeSession();
     session.startNewGame();
     session.loadLevel(LEVEL_1);
 
@@ -99,7 +107,7 @@ describe('GameSession', () => {
   });
 
   it('restores a life with sausage roll up to maxLives', () => {
-    const session = new GameSession(0);
+    const session = createThreeLifeSession();
     session.startNewGame();
     session.loadLevel(LEVEL_1);
 
@@ -140,7 +148,7 @@ describe('GameSession', () => {
   });
 
   it('pauses timer when paused or tab is hidden and handles timer expiration', () => {
-    const session = new GameSession(0);
+    const session = createThreeLifeSession();
     session.startNewGame();
     session.loadLevel(LEVEL_1);
 
@@ -164,7 +172,7 @@ describe('GameSession', () => {
   });
 
   it('isolates state when restarting a game and advances into arcade loop after campaign', () => {
-    const session = new GameSession(0);
+    const session = createThreeLifeSession();
     session.startNewGame();
     session.loadLevel(LEVEL_1);
     session.collectItem('l1-cb-1', 'clipboard');
