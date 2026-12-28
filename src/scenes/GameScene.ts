@@ -13,6 +13,7 @@ import {
   DEADLINE_DAVE_SMOKO_LINES,
   BODGY_BRUCE_LINES,
   SAFETY_SHAZZA_LINES,
+  SAFETY_SHAZZA_AUDIT_LINES,
   getDaveAngerTier,
   pickRandomLine,
   type DaveAngerTier,
@@ -63,7 +64,7 @@ interface RuntimeDefect {
 interface RuntimePowerUp {
   readonly def: PowerUpDef;
   readonly sprite: Phaser.Physics.Arcade.Sprite;
-  readonly glow?: Phaser.GameObjects.Arc;
+  readonly sparkles?: Phaser.GameObjects.Star[];
 }
 
 const DAVE_ANGER_STYLES: Record<
@@ -147,6 +148,7 @@ export class GameScene extends Phaser.Scene {
   private speechBubble!: Phaser.GameObjects.Text;
   private speechTimerMs = 0;
   private npcChatterTimerMs = 4500;
+  private shazzaAuditTimerMs = 10000;
   private daveAngerTier: DaveAngerTier = 'strict';
   private daveAngerBadge: Phaser.GameObjects.Text | null = null;
   private daveAnimTimeMs = 0;
@@ -171,6 +173,7 @@ export class GameScene extends Phaser.Scene {
     this.daveAnimTimeMs = 0;
     this.daveLookTimerMs = 2200;
     this.npcChatterTimerMs = 4500;
+    this.shazzaAuditTimerMs = 10000;
 
     const session = gameContext.session;
     this.level = getLevelByIndex(session.currentLevelIndex);
@@ -356,12 +359,14 @@ export class GameScene extends Phaser.Scene {
       session.isInvincible(),
       session.hasMegaMullet(),
       session.hasMegaMullet(),
+      session.hasHardHatInLevel,
     );
 
     this.hazardMgr.update(delta);
     this.checkCollectiblesAndPowerUps();
     this.updateContextualInteraction(input.interactJustPressed);
     this.updateHoldPointVisuals();
+    this.updateShazzaAudit(delta);
     this.updateSpeechBubble(delta);
   }
 
@@ -454,28 +459,33 @@ export class GameScene extends Phaser.Scene {
 
   private buildPowerUps(): void {
     for (const pu of this.level.powerUps) {
-      let glow: Phaser.GameObjects.Arc | undefined;
+      let sparkles: Phaser.GameObjects.Star[] | undefined;
       if (pu.type === 'mega_mullet') {
-        glow = this.add
-          .circle(pu.x, pu.y, 24, 0xfbbf24, 0.28)
-          .setStrokeStyle(2.5, 0xfde047, 0.9)
-          .setDepth(13);
-        this.tweens.add({
-          targets: glow,
-          y: pu.y - 5,
-          duration: 600,
-          yoyo: true,
-          repeat: -1,
-        });
-        this.tweens.add({
-          targets: glow,
-          scaleX: 1.28,
-          scaleY: 1.28,
-          alpha: 0.55,
-          duration: 480,
-          ease: 'Sine.easeInOut',
-          yoyo: true,
-          repeat: -1,
+        const offsets = [
+          { dx: -18, dy: -12, delay: 0, color: 0xfde047 },
+          { dx: 18, dy: -10, delay: 180, color: 0xfef9c3 },
+          { dx: -14, dy: 12, delay: 340, color: 0xfbbf24 },
+          { dx: 16, dy: 10, delay: 520, color: 0xfde047 },
+        ];
+        sparkles = offsets.map((o) => {
+          const star = this.add
+            .star(pu.x + o.dx, pu.y + o.dy, 4, 1.8, 5.5, o.color)
+            .setDepth(15)
+            .setScale(0.35)
+            .setAlpha(0.2);
+          this.tweens.add({
+            targets: star,
+            scaleX: 1.15,
+            scaleY: 1.15,
+            alpha: 1,
+            angle: 45,
+            duration: 420,
+            delay: o.delay,
+            ease: 'Sine.easeInOut',
+            yoyo: true,
+            repeat: -1,
+          });
+          return star;
         });
       }
 
@@ -488,7 +498,7 @@ export class GameScene extends Phaser.Scene {
         yoyo: true,
         repeat: -1,
       });
-      this.powerUps.push({ def: pu, sprite, glow });
+      this.powerUps.push({ def: pu, sprite, sparkles });
     }
   }
 
@@ -648,6 +658,13 @@ export class GameScene extends Phaser.Scene {
             res.comboCount > 1 ? '#38bdf8' : '#facc15',
           );
           this.spawnParticles(item.sprite.x, item.sprite.y, 0xfacc15, 8);
+          if (item.def.type === 'hard_hat') {
+            this.showSpeechBubble(
+              'Safety Shazza: "Hard hat on! PPE compliant, Bazza!"',
+              '#14532d',
+              '#bbf7d0',
+            );
+          }
           if (res.extraLifeAwarded) {
             gameContext.sound.playSfx('extraLife');
             this.showSpeechBubble('1UP! EXTRA LIFE AWARDED!');
@@ -662,7 +679,7 @@ export class GameScene extends Phaser.Scene {
         const res = session.activatePowerUp(pu.def.id, pu.def.type);
         if (res.activated) {
           pu.sprite.setVisible(false);
-          pu.glow?.setVisible(false);
+          pu.sparkles?.forEach((s) => s.setVisible(false));
           (pu.sprite.body as Phaser.Physics.Arcade.Body).enable = false;
           gameContext.sound.playSfx('powerUp');
           if (pu.def.type === 'mega_mullet') {
@@ -918,6 +935,67 @@ export class GameScene extends Phaser.Scene {
       return true;
     }
     return false;
+  }
+
+  private updateShazzaAudit(deltaMs: number): void {
+    const session = gameContext.session;
+    if (session.hasHardHatInLevel) return;
+
+    this.shazzaAuditTimerMs -= deltaMs;
+    if (this.shazzaAuditTimerMs > 0) return;
+
+    this.shazzaAuditTimerMs = 15000;
+    if (session.isInvincible() || this.playerCtrl.isOnLadder()) return;
+
+    this.playerCtrl.triggerAuditFreeze(2000);
+    gameContext.sound.playSfx('timerWarning');
+    this.showSpeechBubble(
+      `Safety Shazza: "${pickRandomLine(SAFETY_SHAZZA_AUDIT_LINES)}"`,
+      '#831843',
+      '#fbcfe8',
+    );
+
+    const px = this.playerCtrl.sprite.x;
+    const py = this.playerCtrl.sprite.y;
+    const sideOffset = px > GAME_WIDTH * 0.5 ? -40 : 40;
+    const auditShazza = this.add
+      .sprite(px + sideOffset, py, 'npc-safety_shazza')
+      .setDepth(25)
+      .setFlipX(sideOffset > 0)
+      .setScale(0.35);
+
+    this.tweens.add({
+      targets: auditShazza,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 180,
+      ease: 'Back.easeOut',
+    });
+
+    this.time.delayedCall(2000, () => {
+      if (!auditShazza.scene) return;
+      this.tweens.add({
+        targets: auditShazza,
+        alpha: 0,
+        scaleX: 0.5,
+        scaleY: 0.5,
+        duration: 160,
+        onComplete: () => auditShazza.destroy(),
+      });
+    });
+
+    const ring = this.add
+      .circle(px, py, 14)
+      .setStrokeStyle(3, 0xf472b6, 0.95)
+      .setDepth(54);
+    this.tweens.add({
+      targets: ring,
+      radius: 68,
+      alpha: 0,
+      duration: 420,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
   }
 
   private getEffectiveTempoMultiplier(baseTempo: number): number {

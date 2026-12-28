@@ -51,6 +51,7 @@ function drawBazzaPose(
   oy: number,
   pose: BazzaPose,
   includeMullet = true,
+  includeHardHat = true,
 ): void {
   ctx.save();
   // Shift +4px inside 52px frame so body stays centered while mullet has room to flap!
@@ -303,24 +304,90 @@ function drawBazzaPose(
     ctx.fill();
   }
 
-  // 6. Yellow Hard Hat
-  const hatGrad = ctx.createLinearGradient(12, 1, 12, 11);
-  hatGrad.addColorStop(0, '#fde047');
-  hatGrad.addColorStop(1, '#eab308');
-  ctx.fillStyle = hatGrad;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(22, 9, 9.5, Math.PI, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  // 6. Yellow Hard Hat (or exposed hair before collecting hard hat)
+  if (isClimb) {
+    // Back of head is full mullet hair when climbing (never bare skin!)
+    const climbGrad = ctx.createLinearGradient(12, 8, 32, 30);
+    climbGrad.addColorStop(0, '#85462b');
+    climbGrad.addColorStop(1, '#4a2318');
+    ctx.fillStyle = climbGrad;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    roundRect(ctx, 12, includeHardHat ? 9 : 6, 21, includeHardHat ? 19 : 22, 6);
+    ctx.fill();
+    ctx.stroke();
 
-  // Brim
-  ctx.fillStyle = '#facc15';
-  roundRect(ctx, 10, 8, 25, 3.5, 1.5);
-  ctx.fill();
-  ctx.stroke();
+    ctx.strokeStyle = '#a85f3e';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(16, 15);
+    ctx.lineTo(29, 15);
+    ctx.moveTo(15, 21);
+    ctx.lineTo(30, 21);
+    ctx.stroke();
+  }
+
+  if (includeHardHat) {
+    const hatGrad = ctx.createLinearGradient(12, 1, 12, 11);
+    hatGrad.addColorStop(0, '#fde047');
+    hatGrad.addColorStop(1, '#eab308');
+    ctx.fillStyle = hatGrad;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(22, 9, 9.5, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Brim
+    ctx.fillStyle = '#facc15';
+    roundRect(ctx, 10, 8, 25, 3.5, 1.5);
+    ctx.fill();
+    ctx.stroke();
+  } else if (!isClimb) {
+    // Continuous 80s Aussie hair blending seamlessly into sideburn & mullet
+    const hairGrad = ctx.createLinearGradient(13, 6, 28, 19);
+    hairGrad.addColorStop(0, '#85462b');
+    hairGrad.addColorStop(0.55, '#5c2d1e');
+    hairGrad.addColorStop(1, '#5c2d1e');
+    ctx.fillStyle = hairGrad;
+
+    // Fill main hair + sideburn as one unified shape (no horizontal seam!)
+    ctx.beginPath();
+    ctx.moveTo(13, 20);
+    ctx.lineTo(13, 12.5);
+    ctx.quadraticCurveTo(13, 7.5, 17, 6.5);
+    ctx.quadraticCurveTo(22, 5.5, 27.5, 6.5);
+    ctx.quadraticCurveTo(32, 7.2, 33, 9.2);
+    ctx.quadraticCurveTo(30.5, 10.6, 27.5, 10.2);
+    ctx.quadraticCurveTo(23.5, 10.8, 19, 11.2);
+    ctx.lineTo(18.5, 19.5);
+    ctx.quadraticCurveTo(15.5, 21, 13, 20);
+    ctx.closePath();
+    ctx.fill();
+
+    // Stroke only the outer hair silhouette so it merges naturally into the sideburn & mullet
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(13, 19.5);
+    ctx.lineTo(13, 12.5);
+    ctx.quadraticCurveTo(13, 7.5, 17, 6.5);
+    ctx.quadraticCurveTo(22, 5.5, 27.5, 6.5);
+    ctx.quadraticCurveTo(32, 7.2, 33, 9.2);
+    ctx.quadraticCurveTo(30.5, 10.6, 27.5, 10.2);
+    ctx.quadraticCurveTo(23.5, 10.8, 19, 11.2);
+    ctx.stroke();
+
+    // Subtle swept-back highlight matching mullet sheen
+    ctx.strokeStyle = '#a85f3e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(28.5, 8.2);
+    ctx.quadraticCurveTo(22.5, 7.5, 16.5, 9.5);
+    ctx.stroke();
+  }
   ctx.restore();
 
   // 7. Clipboard & Front Arm
@@ -419,9 +486,11 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     'inspect',
     'celebrate',
   ];
-  for (const [key, includeMullet] of [
-    ['bazza', true],
-    ['bazza-no-mullet', false],
+  for (const [key, includeMullet, includeHardHat] of [
+    ['bazza', true, true],
+    ['bazza-no-mullet', false, true],
+    ['bazza-no-hat', true, false],
+    ['bazza-no-hat-no-mullet', false, false],
   ] as const) {
     if (!scene.textures.exists(key)) {
       const fw = 52;
@@ -430,7 +499,9 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
       if (tex) {
         const ctx = tex.getContext();
         ctx.imageSmoothingEnabled = true;
-        poses.forEach((pose, idx) => drawBazzaPose(ctx, idx * fw, 0, pose, includeMullet));
+        poses.forEach((pose, idx) =>
+          drawBazzaPose(ctx, idx * fw, 0, pose, includeMullet, includeHardHat),
+        );
         tex.refresh();
         for (let i = 0; i < poses.length; i++) {
           tex.add(i, 0, i * fw, 0, fw, fh);
@@ -458,17 +529,47 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     shirt: string;
     hair: string;
     tie?: boolean;
+    female?: boolean;
   }> = [
     { key: 'npc-deadline_dave', hat: '#f8fafc', shirt: '#f8fafc', hair: '#94a3b8', tie: true },
     { key: 'npc-bodgy_bruce', hat: '#ef4444', shirt: '#334155', hair: '#59332e' },
     { key: 'npc-clipboard_kev', hat: '#facc15', shirt: '#0284c7', hair: '#78350f' },
-    { key: 'npc-safety_shazza', hat: '#f8fafc', shirt: '#ec4899', hair: '#f59e0b' },
+    {
+      key: 'npc-safety_shazza',
+      hat: '#f8fafc',
+      shirt: '#ec4899',
+      hair: '#f59e0b',
+      female: true,
+    },
     { key: 'npc-concrete_col', hat: '#2563eb', shirt: '#3b82f6', hair: '#475569' },
   ];
   for (const npc of npcStyles) {
     createSmoothTexture(scene, npc.key, 44, 68, (ctx) => {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2;
+
+      // Long ponytail & flowing back hair for Safety Shazza
+      if (npc.female) {
+        ctx.fillStyle = npc.hair;
+        ctx.beginPath();
+        ctx.moveTo(15, 11);
+        ctx.quadraticCurveTo(5, 14, 4, 24);
+        ctx.quadraticCurveTo(3, 33, 8, 36);
+        ctx.quadraticCurveTo(13, 33, 15, 25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Hair highlight
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(11, 15);
+        ctx.quadraticCurveTo(6.5, 23, 8, 31);
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+      }
       // Boots & legs
       ctx.fillStyle = '#4a352f';
       roundRect(ctx, 11, 57, 9, 9, 2.5);
@@ -519,9 +620,22 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = npc.hair;
-      roundRect(ctx, 14, 11, 4, 9, 2);
-      ctx.fill();
+      if (npc.female) {
+        // Side hair framing cheek
+        ctx.fillStyle = npc.hair;
+        ctx.beginPath();
+        ctx.moveTo(14, 10);
+        ctx.quadraticCurveTo(12, 16, 14, 23);
+        ctx.quadraticCurveTo(17, 22, 18, 16);
+        ctx.quadraticCurveTo(18, 11, 14, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = npc.hair;
+        roundRect(ctx, 14, 11, 4, 9, 2);
+        ctx.fill();
+      }
 
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
@@ -532,6 +646,27 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
       ctx.arc(26.8, 15, 1.2, 0, Math.PI * 2);
       ctx.fill();
 
+      if (npc.female) {
+        // Eyelashes
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(24.5, 12.8);
+        ctx.lineTo(23.5, 11.6);
+        ctx.moveTo(26.5, 12.5);
+        ctx.lineTo(26.8, 11.1);
+        ctx.stroke();
+
+        // Pink lip smile
+        ctx.strokeStyle = '#db2777';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(26.5, 19.8, 2.5, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+      }
+
       ctx.fillStyle = npc.hat;
       ctx.beginPath();
       ctx.arc(22, 9, 9.5, Math.PI, 0);
@@ -541,6 +676,16 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
       roundRect(ctx, 10, 8, 24, 3.5, 1.5);
       ctx.fill();
       ctx.stroke();
+
+      // Safety clipboard for Shazza
+      if (npc.female) {
+        ctx.fillStyle = '#92400e';
+        roundRect(ctx, 31, 27, 8, 10, 1.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(32.5, 29, 5, 6);
+      }
     });
   }
 
@@ -915,20 +1060,53 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     ctx.fill();
   });
 
-  createSmoothTexture(scene, 'pu-mega_mullet', 40, 36, (ctx) => {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
-    ctx.fillStyle = '#92400e';
+  createSmoothTexture(scene, 'pu-mega_mullet', 52, 42, (ctx) => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const strands: Array<{
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      thickness: number;
+      color: string;
+    }> = [
+      { x0: 42, y0: 7, x1: 24, y1: 11, x2: 10, y2: 18, thickness: 6.5, color: '#78350f' },
+      { x0: 44, y0: 11, x1: 24, y1: 18, x2: 6, y2: 25, thickness: 6.5, color: '#92400e' },
+      { x0: 45, y0: 15, x1: 26, y1: 24, x2: 9, y2: 32, thickness: 6, color: '#b45309' },
+      { x0: 43, y0: 19, x1: 28, y1: 29, x2: 15, y2: 36, thickness: 5, color: '#78350f' },
+    ];
+
+    // Dark ink outer pass for crisp readability
+    for (const s of strands) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = s.thickness + 3;
+      ctx.beginPath();
+      ctx.moveTo(s.x0, s.y0);
+      ctx.quadraticCurveTo(s.x1, s.y1, s.x2, s.y2);
+      ctx.stroke();
+    }
+
+    // Layered brown & amber hair locks
+    for (const s of strands) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = s.thickness;
+      ctx.beginPath();
+      ctx.moveTo(s.x0, s.y0);
+      ctx.quadraticCurveTo(s.x1, s.y1, s.x2, s.y2);
+      ctx.stroke();
+    }
+
+    // Golden Mega Mullet highlight streak
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(14, 5);
-    ctx.quadraticCurveTo(34, 6, 30, 16);
-    ctx.quadraticCurveTo(28, 32, 8, 32);
-    ctx.quadraticCurveTo(2, 22, 14, 5);
-    ctx.fill();
+    ctx.moveTo(42, 11);
+    ctx.quadraticCurveTo(25, 17, 10, 23);
     ctx.stroke();
-    ctx.fillStyle = '#fbbf24';
-    roundRect(ctx, 14, 7, 11, 4, 2);
-    ctx.fill();
   });
 
   // Defects

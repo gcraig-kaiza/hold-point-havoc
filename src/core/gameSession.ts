@@ -66,6 +66,7 @@ export class GameSession {
   public comboRemainingMs = 0;
   public tookDamageThisLevel = false;
   public levelScoreEarned = 0;
+  public hasHardHatInLevel = false;
 
   private readonly scoring: ScoringConfig;
   private readonly livesConfig: LivesConfig;
@@ -115,6 +116,7 @@ export class GameSession {
     this.comboRemainingMs = 0;
     this.tookDamageThisLevel = false;
     this.levelScoreEarned = 0;
+    this.hasHardHatInLevel = false;
     this.collectedIds.clear();
     this.collectedClipboardIds.clear();
     this.inspectedDefectIds.clear();
@@ -135,6 +137,7 @@ export class GameSession {
     this.comboRemainingMs = 0;
     this.tookDamageThisLevel = false;
     this.levelScoreEarned = 0;
+    this.hasHardHatInLevel = false;
     this.collectedIds.clear();
     this.collectedClipboardIds.clear();
     this.inspectedDefectIds.clear();
@@ -222,6 +225,8 @@ export class GameSession {
     if (type === 'clipboard') {
       this.collectedClipboardIds.add(id);
       this.totalClipboardsCollected += 1;
+    } else if (type === 'hard_hat') {
+      this.hasHardHatInLevel = true;
     }
 
     this.comboCount = this.comboRemainingMs > 0 ? Math.min(5, this.comboCount + 1) : 1;

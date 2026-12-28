@@ -237,4 +237,18 @@ describe('GameSession', () => {
     session.tick(12000);
     expect(session.hasMegaMullet()).toBe(true);
   });
+
+  it('tracks hard hat PPE collection per level', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    expect(session.hasHardHatInLevel).toBe(false);
+    session.collectItem('l1-hat-1', 'hard_hat');
+    expect(session.hasHardHatInLevel).toBe(true);
+
+    // Resets on next level
+    session.loadLevel(LEVEL_2);
+    expect(session.hasHardHatInLevel).toBe(false);
+  });
 });

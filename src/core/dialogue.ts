@@ -59,6 +59,13 @@ export const SAFETY_SHAZZA_LINES = [
   'That hazard was NOT on the SWMS!',
 ] as const;
 
+export const SAFETY_SHAZZA_AUDIT_LINES = [
+  "SURPRISE AUDIT! WHERE'S YOUR HARD HAT, BAZZA?!",
+  'STOP WORK NOTICE! NO HARD HAT, NO WORK!',
+  'SITE SAFETY BREACH! PUT YOUR LID ON, MATE!',
+  "THAT'S A PPE NON-CONFORMANCE, BAZZA!",
+] as const;
+
 export const CONCRETE_COL_LINES = [
   'Drum is turning, mate! Waiting on you!',
   'This slump test is getting slumpier!',

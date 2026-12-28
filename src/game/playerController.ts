@@ -38,6 +38,7 @@ export class PlayerController {
   private wasJumpHeld = false;
   private idleTimeMs = 0;
   private isOnSmoko = false;
+  private auditFreezeRemainingMs = 0;
 
   public ridingPlatformDeltaX = 0;
   public ridingPlatformDeltaY = 0;
@@ -53,7 +54,7 @@ export class PlayerController {
     this.ladders = ladders;
     this.callbacks = callbacks;
 
-    this.sprite = scene.physics.add.sprite(spawnX, spawnY, 'bazza', 0);
+    this.sprite = scene.physics.add.sprite(spawnX, spawnY, 'bazza-no-hat', 0);
     this.sprite.setDepth(20);
     this.sprite.setCollideWorldBounds(false);
 
@@ -96,6 +97,15 @@ export class PlayerController {
     return this.isOnSmoko;
   }
 
+  public triggerAuditFreeze(durationMs: number): void {
+    this.auditFreezeRemainingMs = Math.max(this.auditFreezeRemainingMs, durationMs);
+    this.resetSmoko();
+    this.body.setVelocityX(0);
+    if (this.isClimbing) {
+      this.body.setVelocityY(0);
+    }
+  }
+
   public triggerInspectPose(): void {
     this.inspectAnimRemainingMs = 280;
     this.resetSmoko();
@@ -117,6 +127,8 @@ export class PlayerController {
     this.ridingPlatformDeltaY = 0;
     this.wasJumpHeld = false;
     this.celebrateAnim = false;
+    this.auditFreezeRemainingMs = 0;
+    this.sprite.clearTint();
     this.resetSmoko();
     this.body.setAllowGravity(true);
     this.body.reset(x, y);
@@ -130,12 +142,28 @@ export class PlayerController {
     isInvincible: boolean,
     hasMegaMullet: boolean,
     isMegaMulletMode = false,
+    hasHardHat = true,
   ): void {
     if (this.celebrateAnim) {
       this.sprite.setFrame(11);
-      this.syncAura(hasMegaMullet, false, isMegaMulletMode);
+      this.sprite.clearTint();
+      this.syncAura(hasMegaMullet, false, isMegaMulletMode, hasHardHat);
       return;
     }
+
+    if (this.auditFreezeRemainingMs > 0) {
+      this.auditFreezeRemainingMs = Math.max(0, this.auditFreezeRemainingMs - deltaMs);
+      this.body.setVelocityX(0);
+      if (this.isClimbing) {
+        this.body.setVelocityY(0);
+      }
+      this.sprite.setFrame(0);
+      this.sprite.setTint(0xf472b6);
+      this.resetSmoko();
+      this.syncAura(hasMegaMullet, false, isMegaMulletMode, hasHardHat);
+      return;
+    }
+    this.sprite.clearTint();
 
     const body = this.body;
     const onGround = body.blocked.down || body.touching.down;
@@ -201,7 +229,7 @@ export class PlayerController {
 
     this.updateAnimation(deltaMs, input, onGround);
     this.updateSmoko(deltaMs, input, onGround);
-    this.syncAura(hasMegaMullet, isGliding, isMegaMulletMode);
+    this.syncAura(hasMegaMullet, isGliding, isMegaMulletMode, hasHardHat);
     this.wasJumpHeld = input.jumpHeld;
   }
 
@@ -461,8 +489,15 @@ export class PlayerController {
     hasMegaMullet: boolean,
     isGliding = false,
     isMegaMulletMode = false,
+    hasHardHat = true,
   ): void {
-    const desiredTexture = hasMegaMullet ? 'bazza-no-mullet' : 'bazza';
+    const desiredTexture = hasHardHat
+      ? hasMegaMullet
+        ? 'bazza-no-mullet'
+        : 'bazza'
+      : hasMegaMullet
+        ? 'bazza-no-hat-no-mullet'
+        : 'bazza-no-hat';
     if (this.sprite.texture.key !== desiredTexture) {
       this.sprite.setTexture(desiredTexture, this.sprite.frame.name);
     }
@@ -506,6 +541,25 @@ export class PlayerController {
       const len = totalLen * lock.lenScale;
       const wave1 = Math.sin(t * flapFreq + lock.phase) * flapAmp * 0.65;
       const wave2 = Math.sin(t * flapFreq * 1.3 - 1.2 + lock.phase) * flapAmp;
+
+      if (this.isClimbing) {
+        // Stream downward behind Bazza's back while climbing
+        const x0 = this.sprite.x + lock.yOff * 2.2;
+        const y0 = anchorY + 2;
+        const x1 = x0 + wave1 * 0.6;
+        const y1 = y0 + len * 0.45;
+        const x2 = x0 + wave2 * 0.85;
+        const y2 = y0 + len * 0.85;
+
+        this.mulletGraphics.lineStyle(lock.thickness, lock.color, 0.95);
+        this.mulletGraphics.beginPath();
+        this.mulletGraphics.moveTo(x0, y0);
+        this.mulletGraphics.lineTo(x1, y1);
+        this.mulletGraphics.lineTo(x2, y2);
+        this.mulletGraphics.strokePath();
+        continue;
+      }
+
       const liftY = isGliding ? -12 : speedRatio * -4 + 6;
 
       const x0 = anchorX;
