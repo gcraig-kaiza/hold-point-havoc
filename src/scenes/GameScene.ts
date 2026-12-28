@@ -1,0 +1,735 @@
+import Phaser from 'phaser';
+import {
+  GAME_HEIGHT,
+  GAME_WIDTH,
+  PLAYER_MOVEMENT_CONFIG,
+  PLAY_BOTTOM,
+  PLAY_TOP,
+} from '../core/config.ts';
+import {
+  CLIPBOARD_KEV_LINES,
+  CONCRETE_COL_LINES,
+  DEADLINE_DAVE_LINES,
+  BODGY_BRUCE_LINES,
+  SAFETY_SHAZZA_LINES,
+  pickRandomLine,
+} from '../core/dialogue.ts';
+import type {
+  CollectibleDef,
+  DefectDef,
+  LevelDefinition,
+  MovingPlatformDef,
+  NpcPlacement,
+  PlatformDef,
+  PowerUpDef,
+} from '../core/types.ts';
+import { renderLevelBackground } from '../game/backgroundRenderer.ts';
+import { gameContext } from '../game/gameContext.ts';
+import { HazardManager } from '../game/hazardManager.ts';
+import { InputController } from '../game/inputController.ts';
+import { PlayerController } from '../game/playerController.ts';
+import { getLevelByIndex } from '../levels/index.ts';
+
+interface RuntimeMovingPlatform {
+  readonly def: MovingPlatformDef;
+  readonly sprite: Phaser.Physics.Arcade.Image;
+  targetEnd: boolean;
+  pauseRemainingMs: number;
+  prevX: number;
+  prevY: number;
+}
+
+interface RuntimeUnstablePlatform {
+  readonly def: PlatformDef;
+  readonly sprite: Phaser.Physics.Arcade.Image;
+  state: 'solid' | 'shaking' | 'collapsed';
+  timerMs: number;
+  baseX: number;
+}
+
+interface RuntimeCollectible {
+  readonly def: CollectibleDef;
+  readonly sprite: Phaser.Physics.Arcade.Sprite;
+}
+
+interface RuntimeDefect {
+  readonly def: DefectDef;
+  readonly sprite: Phaser.GameObjects.Sprite;
+}
+
+interface RuntimePowerUp {
+  readonly def: PowerUpDef;
+  readonly sprite: Phaser.Physics.Arcade.Sprite;
+}
+
+export class GameScene extends Phaser.Scene {
+  private level!: LevelDefinition;
+  private inputCtrl!: InputController;
+  private playerCtrl!: PlayerController;
+  private hazardMgr!: HazardManager;
+
+  private solidPlatformsGroup!: Phaser.Physics.Arcade.StaticGroup;
+  private unstablePlatforms: RuntimeUnstablePlatform[] = [];
+  private movingPlatforms: RuntimeMovingPlatform[] = [];
+  private collectibles: RuntimeCollectible[] = [];
+  private defects: RuntimeDefect[] = [];
+  private powerUps: RuntimePowerUp[] = [];
+  private npcSprites: Array<{ placement: NpcPlacement; sprite: Phaser.GameObjects.Sprite }> = [];
+
+  private holdPointSprite!: Phaser.GameObjects.Sprite;
+  private holdPointLabel!: Phaser.GameObjects.Text;
+  private promptText!: Phaser.GameObjects.Text;
+  private speechBubble!: Phaser.GameObjects.Text;
+  private speechTimerMs = 0;
+  private npcChatterTimerMs = 4500;
+  private crtOverlay: Phaser.GameObjects.Graphics | null = null;
+  private levelEnding = false;
+
+  constructor() {
+    super('GameScene');
+  }
+
+  public create(): void {
+    this.levelEnding = false;
+    this.unstablePlatforms = [];
+    this.movingPlatforms = [];
+    this.collectibles = [];
+    this.defects = [];
+    this.powerUps = [];
+    this.npcSprites = [];
+
+    const session = gameContext.session;
+    this.level = getLevelByIndex(session.currentLevelIndex);
+    session.loadLevel(this.level);
+
+    this.physics.world.gravity.y = PLAYER_MOVEMENT_CONFIG.gravityY;
+    this.physics.world.setBounds(0, PLAY_TOP, GAME_WIDTH, PLAY_BOTTOM - PLAY_TOP + 60);
+
+    renderLevelBackground(this, this.level.backgroundTheme);
+    this.buildPlatforms();
+    this.buildLadders();
+    this.buildMovingPlatforms();
+    this.buildCollectibles();
+    this.buildDefects();
+    this.buildPowerUps();
+    this.buildHoldPoint();
+    this.buildNpcs();
+
+    this.inputCtrl = new InputController(this);
+    this.playerCtrl = new PlayerController(
+      this,
+      this.level.playerSpawn.x,
+      this.level.playerSpawn.y,
+      this.level.ladders,
+      {
+        onJump: () => gameContext.sound.playSfx('jump'),
+        onClimbStep: () => gameContext.sound.playSfx('climb'),
+        onFellOutOfBounds: () => this.handleDamage(true),
+      },
+    );
+
+    this.hazardMgr = new HazardManager(this);
+    const diff = session.getDifficulty();
+    this.hazardMgr.spawnFromLevel(
+      this.level.hazards,
+      diff.hazardSpeedMultiplier,
+      session.loopCount,
+    );
+
+    // Collisions
+    this.physics.add.collider(
+      this.playerCtrl.sprite,
+      this.solidPlatformsGroup,
+      undefined,
+      () => !this.playerCtrl.isOnLadder(),
+      this,
+    );
+
+    for (const u of this.unstablePlatforms) {
+      this.physics.add.collider(
+        this.playerCtrl.sprite,
+        u.sprite,
+        () => this.onStepUnstablePlatform(u),
+        () => u.state !== 'collapsed' && !this.playerCtrl.isOnLadder(),
+        this,
+      );
+    }
+
+    for (const mp of this.movingPlatforms) {
+      this.physics.add.collider(
+        this.playerCtrl.sprite,
+        mp.sprite,
+        () => {
+          const pBody = this.playerCtrl.body;
+          const mBody = mp.sprite.body as Phaser.Physics.Arcade.Body;
+          if (pBody.bottom <= mBody.top + 10) {
+            this.playerCtrl.ridingPlatformDeltaX = mp.sprite.x - mp.prevX;
+            this.playerCtrl.ridingPlatformDeltaY = mp.sprite.y - mp.prevY;
+          }
+        },
+        () => !this.playerCtrl.isOnLadder(),
+        this,
+      );
+    }
+
+    this.physics.add.overlap(
+      this.playerCtrl.sprite,
+      this.hazardMgr.group,
+      () => this.handleDamage(false),
+      undefined,
+      this,
+    );
+
+    // UI Prompts & Speech Bubble
+    this.promptText = this.add
+      .text(0, 0, '', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        backgroundColor: '#0f172a',
+        padding: { x: 4, y: 2 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(60)
+      .setVisible(false);
+
+    this.speechBubble = this.add
+      .text(GAME_WIDTH / 2, PLAY_TOP + 16, '', {
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#0f172a',
+        backgroundColor: '#fef08a',
+        padding: { x: 8, y: 4 },
+        wordWrap: { width: 320 },
+      })
+      .setOrigin(0.5, 0)
+      .setDepth(70)
+      .setVisible(false);
+
+    this.buildCrtOverlay();
+
+    // Launch HUD
+    this.scene.launch('HudScene');
+
+    // Pause & CRT events
+    this.events.on('request-pause', this.triggerPause, this);
+    this.events.on('crt-toggled', this.syncCrtVisibility, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+
+    gameContext.sound.startMusic();
+  }
+
+  public update(_time: number, delta: number): void {
+    if (this.levelEnding) return;
+
+    const session = gameContext.session;
+    const input = this.inputCtrl.sample();
+
+    if (input.pauseJustPressed) {
+      this.triggerPause();
+      return;
+    }
+
+    if (session.isEffectivelyPaused()) {
+      return;
+    }
+
+    const tick = session.tick(delta);
+    if (tick.timeExpired) {
+      this.handleTimeExpired();
+      return;
+    }
+
+    this.updateMovingPlatforms(delta);
+    this.updateUnstablePlatforms(delta);
+
+    this.playerCtrl.update(
+      delta,
+      input,
+      session.getSpeedMultiplier(),
+      session.getJumpMultiplier(),
+      session.isInvincible(),
+      session.activePowerUp?.type === 'mega_mullet',
+    );
+
+    this.hazardMgr.update(delta);
+    this.checkCollectiblesAndPowerUps();
+    this.updateContextualInteraction(input.interactJustPressed);
+    this.updateHoldPointVisuals();
+    this.updateSpeechBubble(delta);
+  }
+
+  private buildPlatforms(): void {
+    this.solidPlatformsGroup = this.physics.add.staticGroup();
+    for (const p of this.level.platforms) {
+      if (p.type === 'unstable') {
+        const img = this.physics.add.image(p.x, p.y, 'plat-unstable');
+        img.setDisplaySize(p.width, p.height);
+        img.setDepth(10);
+        const body = img.body as Phaser.Physics.Arcade.Body;
+        body.setAllowGravity(false);
+        body.setImmovable(true);
+        body.setSize(p.width, p.height);
+        this.unstablePlatforms.push({
+          def: p,
+          sprite: img,
+          state: 'solid',
+          timerMs: 0,
+          baseX: p.x,
+        });
+      } else {
+        const tex = p.type === 'steel_beam' ? 'plat-steel_beam' : 'plat-scaffolding';
+        const tile = this.add.tileSprite(p.x, p.y, p.width, p.height, tex).setDepth(10);
+        this.physics.add.existing(tile, true);
+        this.solidPlatformsGroup.add(tile);
+      }
+    }
+  }
+
+  private buildLadders(): void {
+    for (const lad of this.level.ladders) {
+      const h = lad.bottomY - lad.topY;
+      this.add
+        .tileSprite(lad.x, lad.topY + h / 2, 28, h, 'ladder-tile')
+        .setDepth(8);
+    }
+  }
+
+  private buildMovingPlatforms(): void {
+    for (const mp of this.level.movingPlatforms) {
+      const tex = mp.type === 'lift' ? 'plat-lift' : 'plat-suspended';
+      const sprite = this.physics.add.image(mp.startX, mp.startY, tex).setDepth(11);
+      sprite.setDisplaySize(mp.width, mp.height);
+      const body = sprite.body as Phaser.Physics.Arcade.Body;
+      body.setAllowGravity(false);
+      body.setImmovable(true);
+      body.setSize(mp.width, mp.height);
+
+      this.movingPlatforms.push({
+        def: mp,
+        sprite,
+        targetEnd: true,
+        pauseRemainingMs: 0,
+        prevX: mp.startX,
+        prevY: mp.startY,
+      });
+    }
+  }
+
+  private buildCollectibles(): void {
+    for (const c of this.level.collectibles) {
+      const tex = `item-${c.type}`;
+      const sprite = this.physics.add.sprite(c.x, c.y, tex).setDepth(14);
+      (sprite.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+      this.tweens.add({
+        targets: sprite,
+        y: c.y - 4,
+        duration: 750,
+        yoyo: true,
+        repeat: -1,
+      });
+      this.collectibles.push({ def: c, sprite });
+    }
+  }
+
+  private buildDefects(): void {
+    for (const d of this.level.defects) {
+      const sprite = this.add.sprite(d.x, d.y, 'defect-open').setDepth(12);
+      this.tweens.add({
+        targets: sprite,
+        scale: 1.08,
+        duration: 500,
+        yoyo: true,
+        repeat: -1,
+      });
+      this.defects.push({ def: d, sprite });
+    }
+  }
+
+  private buildPowerUps(): void {
+    for (const pu of this.level.powerUps) {
+      const sprite = this.physics.add.sprite(pu.x, pu.y, `pu-${pu.type}`).setDepth(14);
+      (sprite.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+      this.tweens.add({
+        targets: sprite,
+        y: pu.y - 5,
+        duration: 600,
+        yoyo: true,
+        repeat: -1,
+      });
+      this.powerUps.push({ def: pu, sprite });
+    }
+  }
+
+  private buildHoldPoint(): void {
+    const hp = this.level.holdPoint;
+    this.holdPointSprite = this.add
+      .sprite(hp.x, hp.y, 'hold-point-locked')
+      .setDepth(12);
+    this.holdPointLabel = this.add
+      .text(hp.x, hp.y - 42, 'HOLD POINT', {
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fca5a5',
+        backgroundColor: '#0f172a',
+        padding: { x: 4, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(13);
+  }
+
+  private buildNpcs(): void {
+    for (const npc of this.level.npcs) {
+      const sprite = this.add
+        .sprite(npc.x, npc.y, `npc-${npc.role}`)
+        .setDepth(11);
+      this.npcSprites.push({ placement: npc, sprite });
+    }
+  }
+
+  private updateMovingPlatforms(deltaMs: number): void {
+    const dt = deltaMs / 1000;
+    for (const mp of this.movingPlatforms) {
+      mp.prevX = mp.sprite.x;
+      mp.prevY = mp.sprite.y;
+
+      if (mp.pauseRemainingMs > 0) {
+        mp.pauseRemainingMs = Math.max(0, mp.pauseRemainingMs - deltaMs);
+        continue;
+      }
+
+      const tx = mp.targetEnd ? mp.def.endX : mp.def.startX;
+      const ty = mp.targetEnd ? mp.def.endY : mp.def.startY;
+      const dx = tx - mp.sprite.x;
+      const dy = ty - mp.sprite.y;
+      const dist = Math.hypot(dx, dy);
+      const step = mp.def.speed * dt;
+
+      if (dist <= step) {
+        mp.sprite.setPosition(tx, ty);
+        mp.targetEnd = !mp.targetEnd;
+        mp.pauseRemainingMs = mp.def.pauseMs ?? 300;
+      } else {
+        mp.sprite.x += (dx / dist) * step;
+        mp.sprite.y += (dy / dist) * step;
+      }
+    }
+  }
+
+  private onStepUnstablePlatform(u: RuntimeUnstablePlatform): void {
+    if (u.state !== 'solid') return;
+    const pBody = this.playerCtrl.body;
+    const uBody = u.sprite.body as Phaser.Physics.Arcade.Body;
+    if (pBody.bottom <= uBody.top + 10) {
+      u.state = 'shaking';
+      u.timerMs = u.def.collapseDelayMs ?? 800;
+    }
+  }
+
+  private updateUnstablePlatforms(deltaMs: number): void {
+    for (const u of this.unstablePlatforms) {
+      const body = u.sprite.body as Phaser.Physics.Arcade.Body;
+      if (u.state === 'shaking') {
+        u.timerMs -= deltaMs;
+        u.sprite.x = u.baseX + (Math.random() * 4 - 2);
+        u.sprite.setTint(0xef4444);
+        if (u.timerMs <= 0) {
+          u.state = 'collapsed';
+          u.timerMs = u.def.respawnDelayMs ?? 2400;
+          u.sprite.setPosition(u.baseX, u.def.y);
+          u.sprite.setVisible(false);
+          body.enable = false;
+          this.spawnParticles(u.baseX, u.def.y, 0xb45309, 8);
+        }
+      } else if (u.state === 'collapsed') {
+        u.timerMs -= deltaMs;
+        if (u.timerMs <= 0) {
+          u.state = 'solid';
+          u.sprite.clearTint();
+          u.sprite.setVisible(true);
+          body.enable = true;
+        }
+      }
+    }
+  }
+
+  private checkCollectiblesAndPowerUps(): void {
+    const px = this.playerCtrl.sprite.x;
+    const py = this.playerCtrl.sprite.y;
+    const session = gameContext.session;
+
+    for (const item of this.collectibles) {
+      if (!item.sprite.visible) continue;
+      if (Phaser.Math.Distance.Between(px, py, item.sprite.x, item.sprite.y) <= 34) {
+        const res = session.collectItem(item.def.id, item.def.type);
+        if (res.awarded) {
+          item.sprite.setVisible(false);
+          (item.sprite.body as Phaser.Physics.Arcade.Body).enable = false;
+          gameContext.sound.playSfx('collect');
+          this.spawnFloatingText(item.sprite.x, item.sprite.y - 10, `+${res.points}`, '#facc15');
+          this.spawnParticles(item.sprite.x, item.sprite.y, 0xfacc15, 8);
+          if (res.extraLifeAwarded) {
+            gameContext.sound.playSfx('extraLife');
+            this.showSpeechBubble('1UP! EXTRA LIFE AWARDED!');
+          }
+        }
+      }
+    }
+
+    for (const pu of this.powerUps) {
+      if (!pu.sprite.visible) continue;
+      if (Phaser.Math.Distance.Between(px, py, pu.sprite.x, pu.sprite.y) <= 34) {
+        const res = session.activatePowerUp(pu.def.id, pu.def.type);
+        if (res.activated) {
+          pu.sprite.setVisible(false);
+          (pu.sprite.body as Phaser.Physics.Arcade.Body).enable = false;
+          gameContext.sound.playSfx('powerUp');
+          this.showSpeechBubble(res.bannerText);
+          this.spawnParticles(pu.sprite.x, pu.sprite.y, 0x38bdf8, 12);
+        }
+      }
+    }
+  }
+
+  private updateContextualInteraction(interactPressed: boolean): void {
+    const px = this.playerCtrl.sprite.x;
+    const py = this.playerCtrl.sprite.y;
+    const session = gameContext.session;
+
+    // 1. Check nearby uninspected defect
+    const nearbyDefect = this.defects.find(
+      (d) =>
+        !session.hasInspectedDefect(d.def.id) &&
+        Phaser.Math.Distance.Between(px, py, d.sprite.x, d.sprite.y) <= 46,
+    );
+
+    if (nearbyDefect) {
+      this.promptText
+        .setPosition(nearbyDefect.sprite.x, nearbyDefect.sprite.y - 26)
+        .setText('[E] INSPECT')
+        .setVisible(true);
+      this.inputCtrl.setInteractHighlighted(true, 'INSP');
+
+      if (interactPressed) {
+        const res = session.inspectDefect(nearbyDefect.def.id);
+        if (res.awarded) {
+          nearbyDefect.sprite.setTexture('defect-fixed');
+          this.playerCtrl.triggerInspectPose();
+          gameContext.sound.playSfx('inspect');
+          this.spawnFloatingText(
+            nearbyDefect.sprite.x,
+            nearbyDefect.sprite.y - 12,
+            `+${res.points}`,
+            '#22c55e',
+          );
+          this.spawnParticles(nearbyDefect.sprite.x, nearbyDefect.sprite.y, 0x22c55e, 10);
+          this.showSpeechBubble(`Bazza: "${nearbyDefect.def.comment}"`);
+          if (res.extraLifeAwarded) {
+            gameContext.sound.playSfx('extraLife');
+          }
+        }
+      }
+      return;
+    }
+
+    // 2. Check Hold Point
+    const hp = this.level.holdPoint;
+    if (Phaser.Math.Distance.Between(px, py, hp.x, hp.y) <= 52) {
+      const check = session.canReleaseHoldPoint();
+      if (check.allowed) {
+        this.promptText
+          .setPosition(hp.x, hp.y - 56)
+          .setText('[E] RELEASE HOLD POINT')
+          .setVisible(true);
+        this.inputCtrl.setInteractHighlighted(true, 'SIGN');
+        if (interactPressed) {
+          this.completeLevel();
+        }
+      } else {
+        const parts: string[] = [];
+        if (check.missingClipboards > 0) parts.push(`${check.missingClipboards} CB`);
+        if (check.missingDefects > 0) parts.push(`${check.missingDefects} DEF`);
+        this.promptText
+          .setPosition(hp.x, hp.y - 56)
+          .setText(`NEED: ${parts.join(', ')}`)
+          .setVisible(true);
+        this.inputCtrl.setInteractHighlighted(false, 'ACT');
+      }
+      return;
+    }
+
+    this.promptText.setVisible(false);
+    this.inputCtrl.setInteractHighlighted(false, 'ACT');
+  }
+
+  private updateHoldPointVisuals(): void {
+    const check = gameContext.session.canReleaseHoldPoint();
+    if (check.allowed) {
+      this.holdPointSprite.setTexture('hold-point-ready');
+      this.holdPointLabel.setText('HOLD POINT READY!').setColor('#86efac');
+    } else {
+      this.holdPointSprite.setTexture('hold-point-locked');
+      this.holdPointLabel.setText('HOLD POINT LOCKED').setColor('#fca5a5');
+    }
+  }
+
+  private completeLevel(): void {
+    const summary = gameContext.session.releaseHoldPoint();
+    if (!summary) return;
+    this.levelEnding = true;
+    this.playerCtrl.triggerCelebratePose();
+    gameContext.sound.stopMusic();
+    gameContext.sound.playSfx('levelComplete');
+    this.spawnParticles(this.level.holdPoint.x, this.level.holdPoint.y, 0x22c55e, 20);
+    this.showSpeechBubble(summary.message);
+
+    this.time.delayedCall(950, () => {
+      this.scene.stop('HudScene');
+      this.scene.start('LevelCompleteScene', { summary });
+    });
+  }
+
+  private handleDamage(fellOutOfBounds: boolean): void {
+    if (this.levelEnding) return;
+    const res = gameContext.session.applyDamage(fellOutOfBounds);
+    if (!res.damaged) return;
+
+    gameContext.sound.playSfx('damage');
+    this.cameras.main.shake(180, 0.012);
+    this.cameras.main.flash(160, 220, 38, 38);
+    this.spawnParticles(this.playerCtrl.sprite.x, this.playerCtrl.sprite.y, 0xef4444, 12);
+
+    if (res.gameOver) {
+      this.levelEnding = true;
+      this.time.delayedCall(550, () => {
+        this.scene.stop('HudScene');
+        this.scene.start('GameOverScene');
+      });
+      return;
+    }
+
+    this.showSpeechBubble(`Shazza: "${pickRandomLine(SAFETY_SHAZZA_LINES)}"`);
+    this.playerCtrl.respawnAt(this.level.playerSpawn.x, this.level.playerSpawn.y);
+  }
+
+  private handleTimeExpired(): void {
+    if (this.levelEnding) return;
+    const res = gameContext.session.handleTimeExpired();
+    gameContext.sound.playSfx('damage');
+    this.cameras.main.shake(200, 0.014);
+
+    if (res.gameOver) {
+      this.levelEnding = true;
+      this.time.delayedCall(550, () => {
+        this.scene.stop('HudScene');
+        this.scene.start('GameOverScene');
+      });
+      return;
+    }
+
+    this.showSpeechBubble("Deadline Dave: \"Time's up! Back to the bottom, Bazza!\"");
+    this.playerCtrl.respawnAt(this.level.playerSpawn.x, this.level.playerSpawn.y);
+  }
+
+  private updateSpeechBubble(deltaMs: number): void {
+    if (this.speechTimerMs > 0) {
+      this.speechTimerMs -= deltaMs;
+      if (this.speechTimerMs <= 0) {
+        this.speechBubble.setVisible(false);
+      }
+    }
+
+    this.npcChatterTimerMs -= deltaMs;
+    if (this.npcChatterTimerMs <= 0 && this.npcSprites.length > 0) {
+      this.npcChatterTimerMs = 8500;
+      const picked =
+        this.npcSprites[Math.floor(Math.random() * this.npcSprites.length)]?.placement.role;
+      if (picked === 'deadline_dave') {
+        const urgent = gameContext.session.timeRemainingMs < 30000;
+        const line = pickRandomLine(
+          urgent ? DEADLINE_DAVE_LINES.urgent : DEADLINE_DAVE_LINES.idle,
+        );
+        this.showSpeechBubble(`Dave: "${line}"`);
+      } else if (picked === 'bodgy_bruce') {
+        this.showSpeechBubble(`Bruce: "${pickRandomLine(BODGY_BRUCE_LINES)}"`);
+      } else if (picked === 'clipboard_kev') {
+        this.showSpeechBubble(`Kev: "${pickRandomLine(CLIPBOARD_KEV_LINES)}"`);
+      } else if (picked === 'concrete_col') {
+        this.showSpeechBubble(`Col: "${pickRandomLine(CONCRETE_COL_LINES)}"`);
+      }
+    }
+  }
+
+  private showSpeechBubble(text: string): void {
+    this.speechBubble.setText(text).setVisible(true);
+    this.speechTimerMs = 2800;
+  }
+
+  private spawnFloatingText(x: number, y: number, text: string, color: string): void {
+    const label = this.add
+      .text(x, y, text, {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color,
+      })
+      .setOrigin(0.5)
+      .setDepth(65);
+
+    this.tweens.add({
+      targets: label,
+      y: y - 24,
+      alpha: 0,
+      duration: 700,
+      onComplete: () => label.destroy(),
+    });
+  }
+
+  private spawnParticles(x: number, y: number, tint: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const p = this.add.image(x, y, 'pixel-particle').setTint(tint).setDepth(55);
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 25 + Math.random() * 55;
+      this.tweens.add({
+        targets: p,
+        x: x + Math.cos(angle) * speed * 0.5,
+        y: y + Math.sin(angle) * speed * 0.5,
+        alpha: 0,
+        duration: 380,
+        onComplete: () => p.destroy(),
+      });
+    }
+  }
+
+  private buildCrtOverlay(): void {
+    const g = this.add.graphics().setDepth(900);
+    g.fillStyle(0x000000, 0.16);
+    for (let y = 0; y < GAME_HEIGHT; y += 3) {
+      g.fillRect(0, y, GAME_WIDTH, 1);
+    }
+    this.crtOverlay = g;
+    this.syncCrtVisibility();
+  }
+
+  private syncCrtVisibility(): void {
+    this.crtOverlay?.setVisible(gameContext.saveData.visual.crtEnabled);
+  }
+
+  private triggerPause(): void {
+    if (this.levelEnding || gameContext.session.isPaused) return;
+    gameContext.session.pause();
+    gameContext.sound.stopMusic();
+    this.scene.pause('GameScene');
+    this.scene.launch('PauseScene');
+  }
+
+  private cleanup(): void {
+    this.events.off('request-pause', this.triggerPause, this);
+    this.events.off('crt-toggled', this.syncCrtVisibility, this);
+    this.inputCtrl?.destroy();
+    this.hazardMgr?.clear();
+  }
+}
