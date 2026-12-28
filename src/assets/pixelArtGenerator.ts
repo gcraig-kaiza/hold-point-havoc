@@ -229,14 +229,29 @@ function drawBazzaPose(
   ctx.fillRect(26, 25, 2.5, 7);
 
   // Back arm
+  const backArmSwing =
+    pose === 'run0' || pose === 'run1'
+      ? -3
+      : pose === 'run2' || pose === 'run3'
+        ? 3
+        : 0;
+  const backArmX = 6 + (isClimb ? 1 : backArmSwing * 0.5);
   const backArmY =
-    pose === 'celebrate' ? 14 : isClimb ? (pose === 'climb0' ? 18 : 26) : 27;
+    pose === 'celebrate'
+      ? 12
+      : pose === 'jump'
+        ? 20
+        : isClimb
+          ? pose === 'climb0'
+            ? 17
+            : 25
+          : 25 + Math.abs(backArmSwing) * 0.4;
   ctx.fillStyle = '#ff7b29';
-  roundRect(ctx, 8, backArmY, 5, 5, 2);
+  roundRect(ctx, backArmX, backArmY, 5.5, 6.5, 2.5);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f8ad68';
-  roundRect(ctx, 8, backArmY + 4, 5, 5, 2);
+  roundRect(ctx, backArmX + 0.5, backArmY + 5.5, 4.5, 6.5, 2);
   ctx.fill();
   ctx.stroke();
 
@@ -331,9 +346,41 @@ function drawBazzaPose(
     roundRect(ctx, boardX + 4, boardY + 0.5, 5, 3, 1);
     ctx.fill();
 
+    const handX = boardX - 2;
+    const handY = boardY + 7;
+    const shoulderX = 25;
+    const shoulderY = 27 + bob;
+
+    // Front arm connecting shoulder to clipboard hand
+    ctx.strokeStyle = INK;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY);
+    ctx.lineTo(handX + 2, handY + 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff7b29';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY);
+    ctx.lineTo((shoulderX + handX + 2) / 2, (shoulderY + handY + 2) / 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f8ad68';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo((shoulderX + handX + 2) / 2, (shoulderY + handY + 2) / 2);
+    ctx.lineTo(handX + 2, handY + 2);
+    ctx.stroke();
+
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+
     // Hand
     ctx.fillStyle = '#f8ad68';
-    roundRect(ctx, boardX - 2, boardY + 7, 5, 4.5, 2);
+    roundRect(ctx, handX, handY, 5, 4.5, 2);
     ctx.fill();
     ctx.stroke();
   } else {
@@ -428,8 +475,27 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
       ctx.fill();
       ctx.stroke();
 
+      // Left & Right Arms
+      ctx.fillStyle = npc.shirt;
+      roundRect(ctx, 5.5, 25, 5.5, 7, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8ad68';
+      roundRect(ctx, 6, 31, 4.5, 7, 2);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.fillStyle = npc.shirt;
       roundRect(ctx, 10, 24, 24, 15, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = npc.shirt;
+      roundRect(ctx, 33, 25, 5.5, 7, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8ad68';
+      roundRect(ctx, 33.5, 31, 4.5, 7, 2);
       ctx.fill();
       ctx.stroke();
 

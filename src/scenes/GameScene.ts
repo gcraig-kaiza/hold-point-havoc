@@ -75,6 +75,7 @@ const DAVE_ANGER_STYLES: Record<
     badgeColor: string;
     chatterMs: number;
     daveWeight: number;
+    tempoMultiplier: number;
   }
 > = {
   strict: {
@@ -86,6 +87,7 @@ const DAVE_ANGER_STYLES: Record<
     badgeColor: '#fef08a',
     chatterMs: 8500,
     daveWeight: 0.25,
+    tempoMultiplier: 1.0,
   },
   impatient: {
     speaker: 'Dave',
@@ -96,6 +98,7 @@ const DAVE_ANGER_STYLES: Record<
     badgeColor: '#fb923c',
     chatterMs: 7000,
     daveWeight: 0.45,
+    tempoMultiplier: 1.12,
   },
   angry: {
     speaker: 'ANGRY DAVE',
@@ -106,6 +109,7 @@ const DAVE_ANGER_STYLES: Record<
     badgeColor: '#f87171',
     chatterMs: 5500,
     daveWeight: 0.65,
+    tempoMultiplier: 1.26,
   },
   furious: {
     speaker: 'FURIOUS DAVE',
@@ -116,6 +120,7 @@ const DAVE_ANGER_STYLES: Record<
     badgeColor: '#ef4444',
     chatterMs: 4000,
     daveWeight: 0.8,
+    tempoMultiplier: 1.42,
   },
 };
 
@@ -282,6 +287,7 @@ export class GameScene extends Phaser.Scene {
     this.events.on('crt-toggled', this.syncCrtVisibility, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
 
+    gameContext.sound.setMusicTempoMultiplier(DAVE_ANGER_STYLES.strict.tempoMultiplier);
     gameContext.sound.startMusic();
   }
 
@@ -756,6 +762,7 @@ export class GameScene extends Phaser.Scene {
 
     if (tier !== this.daveAngerTier) {
       this.daveAngerTier = tier;
+      gameContext.sound.setMusicTempoMultiplier(style.tempoMultiplier);
       this.showDaveLine(tier);
       this.npcChatterTimerMs = style.chatterMs;
       return true;
@@ -875,6 +882,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    gameContext.sound.setMusicTempoMultiplier(1.0);
     this.events.off('request-pause', this.triggerPause, this);
     this.events.off('crt-toggled', this.syncCrtVisibility, this);
     this.inputCtrl?.destroy();

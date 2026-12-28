@@ -13,7 +13,7 @@ export const LEVEL_2: LevelDefinition = {
     requiredClipboards: 3,
     requiredDefects: 1,
   },
-  timeLimitSeconds: 135,
+  timeLimitSeconds: 90,
   newHazardsIntro: ['Construction Lifts & Suspended Platforms', 'Swinging Crane Loads', 'Falling Spanners'],
   platforms: [
     { id: 'l2-ground', x: 480, y: 526, width: 928, height: 28, type: 'steel_beam' },

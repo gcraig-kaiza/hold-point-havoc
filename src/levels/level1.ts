@@ -13,7 +13,7 @@ export const LEVEL_1: LevelDefinition = {
     requiredClipboards: 2,
     requiredDefects: 0,
   },
-  timeLimitSeconds: 125,
+  timeLimitSeconds: 90,
   newHazardsIntro: ['Rolling Concrete Pipes', 'Quality Records & Defects'],
   platforms: [
     { id: 'l1-ground', x: 480, y: 526, width: 928, height: 28, type: 'steel_beam' },
