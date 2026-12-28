@@ -815,6 +815,7 @@ export class GameScene extends Phaser.Scene {
     this.levelEnding = true;
     this.playerCtrl.triggerCelebratePose();
     gameContext.sound.stopMusic();
+    gameContext.sound.playSfx('holdPointStamp');
     gameContext.sound.playSfx('levelComplete');
     this.spawnParticles(this.level.holdPoint.x, this.level.holdPoint.y, 0x22c55e, 20);
     this.showSpeechBubble(summary.message);
@@ -859,7 +860,7 @@ export class GameScene extends Phaser.Scene {
 
     gameContext.session.lastNcrCause = this.describeNcrCause(fellOutOfBounds, hazardSprite);
 
-    gameContext.sound.playSfx('damage');
+    gameContext.sound.playSfx(fellOutOfBounds ? 'sadTrombone' : 'damage');
     gameContext.sound.setMusicTempoMultiplier(
       res.gameOver
         ? 1.0
@@ -971,6 +972,9 @@ export class GameScene extends Phaser.Scene {
       gameContext.sound.setMusicTempoMultiplier(
         this.getEffectiveTempoMultiplier(style.tempoMultiplier),
       );
+      if (tier === 'furious') {
+        gameContext.sound.playSfx('daveFurious');
+      }
       this.showDaveLine(tier);
       this.spawnDaveShockwave(dave.sprite.x, dave.sprite.y - 10, tier);
       this.npcChatterTimerMs = style.chatterMs;

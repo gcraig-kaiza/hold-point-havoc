@@ -9,6 +9,9 @@ export type SoundEffect =
   | 'extraLife'
   | 'powerUp'
   | 'snagSizzle'
+  | 'sadTrombone'
+  | 'daveFurious'
+  | 'holdPointStamp'
   | 'timerWarning'
   | 'levelComplete'
   | 'gameOver'
@@ -165,6 +168,21 @@ export class SoundEngine {
         [523.25, 659.25, 783.99].forEach((n, idx) =>
           this.playNoteAt(now + 0.04 + idx * 0.06, n, 0.09, 'triangle', vol * 0.85, this.masterGain!),
         );
+        break;
+      case 'sadTrombone':
+        this.playSweepAt(now, 311.13, 293.66, 0.18, 'sawtooth', vol * 0.65);
+        this.playSweepAt(now + 0.2, 293.66, 277.18, 0.18, 'sawtooth', vol * 0.65);
+        this.playSweepAt(now + 0.4, 277.18, 261.63, 0.18, 'sawtooth', vol * 0.65);
+        this.playSweepAt(now + 0.6, 261.63, 196.0, 0.42, 'sawtooth', vol * 0.7);
+        break;
+      case 'daveFurious':
+        this.playSweepAt(now, 580, 1240, 0.26, 'sawtooth', vol * 0.6);
+        this.playSweepAt(now + 0.22, 1240, 1480, 0.2, 'square', vol * 0.45);
+        break;
+      case 'holdPointStamp':
+        this.playSweepAt(now, 150, 48, 0.14, 'triangle', vol * 1.35);
+        this.playHiHatAt(now, 0.08, vol * 0.9);
+        this.playNoteAt(now + 0.06, 523.25, 0.12, 'square', vol * 0.5, this.masterGain!);
         break;
       case 'timerWarning':
         this.playNoteAt(now, 880, 0.06, 'sine', vol * 0.85, this.masterGain!);
