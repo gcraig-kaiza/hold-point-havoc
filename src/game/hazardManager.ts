@@ -126,6 +126,28 @@ export class HazardManager {
           .setOrigin(0.5)
           .setDepth(18)
           .setVisible(false);
+      } else if (def.type === 'leaf_blower') {
+        initialState = 'idle';
+        body.enable = false;
+        sprite.setFlipX((def.direction ?? 1) < 0);
+        warningOverlay = this.scene.add
+          .text(def.x, def.y - 40, 'DUSTING!', {
+            fontFamily: 'monospace',
+            fontSize: '10px',
+            fontStyle: 'bold',
+            color: '#fde047',
+            backgroundColor: '#3f6212',
+            padding: { x: 4, y: 1 },
+          })
+          .setOrigin(0.5)
+          .setDepth(18)
+          .setVisible(false);
+        tetherLine = this.scene.add
+          .line(0, 0, def.x, def.y + 4, def.x + (def.direction ?? 1) * 190, def.y + 4, 0xe2e8f0, 0.55)
+          .setOrigin(0, 0)
+          .setLineWidth(8)
+          .setDepth(12)
+          .setVisible(false);
       }
 
       this.items.push({
@@ -309,10 +331,67 @@ export class HazardManager {
           break;
         }
 
+        case 'leaf_blower': {
+          const interval = (def.intervalMs ?? 3800) / mult;
+          const warning = def.warningMs ?? 800;
+          const blowDuration = 1400;
+          const dir = def.direction ?? 1;
+          sprite.setFlipX(dir < 0);
+
+          if (h.state === 'idle') {
+            h.tetherLine?.setVisible(false);
+            h.warningOverlay?.setVisible(false);
+            h.phaseTimerMs += deltaMs;
+            if (h.phaseTimerMs >= interval - warning) {
+              h.state = 'warning';
+              h.phaseTimerMs = 0;
+              h.warningOverlay?.setText('DUSTING!').setVisible(true);
+            }
+          } else if (h.state === 'warning') {
+            h.phaseTimerMs += deltaMs;
+            sprite.x = def.x + Math.sin(h.phaseTimerMs * 0.06) * 1.5;
+            h.warningOverlay?.setAlpha(Math.floor(h.phaseTimerMs / 90) % 2 === 0 ? 1 : 0.35);
+            if (h.phaseTimerMs >= warning) {
+              h.state = 'active';
+              h.phaseTimerMs = 0;
+              sprite.x = def.x;
+              h.warningOverlay?.setText('BLOWING!').setAlpha(1).setVisible(true);
+              h.tetherLine?.setVisible(true);
+            }
+          } else {
+            h.phaseTimerMs += deltaMs;
+            sprite.x = def.x - dir * (1 + Math.sin(h.phaseTimerMs * 0.04) * 1.5);
+            h.tetherLine?.setAlpha(0.3 + Math.abs(Math.sin(h.phaseTimerMs * 0.03)) * 0.45);
+            if (h.phaseTimerMs >= blowDuration) {
+              h.state = 'idle';
+              h.phaseTimerMs = 0;
+              sprite.x = def.x;
+              h.tetherLine?.setVisible(false);
+              h.warningOverlay?.setVisible(false);
+            }
+          }
+          break;
+        }
+
         default:
           break;
       }
     }
+  }
+
+  public getActiveLeafBlowerGusts(): Array<{ x: number; y: number; dir: 1 | -1; range: number }> {
+    const gusts: Array<{ x: number; y: number; dir: 1 | -1; range: number }> = [];
+    for (const h of this.items) {
+      if (h.def.type === 'leaf_blower' && h.state === 'active') {
+        gusts.push({
+          x: h.def.x,
+          y: h.def.y,
+          dir: h.def.direction ?? 1,
+          range: h.def.swingRadius ?? 210,
+        });
+      }
+    }
+    return gusts;
   }
 
   public clear(): void {
@@ -347,6 +426,8 @@ export class HazardManager {
         return 'hazard-magpie';
       case 'portaloo':
         return 'hazard-poo';
+      case 'leaf_blower':
+        return 'hazard-leaf_blower';
     }
   }
 }

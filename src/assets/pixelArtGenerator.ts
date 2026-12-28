@@ -1078,6 +1078,69 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     ctx.stroke();
   });
 
+  createSmoothTexture(scene, 'hazard-leaf_blower', 48, 64, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Boots & shorts
+    ctx.fillStyle = '#4a352f';
+    roundRect(ctx, 8, 53, 8, 8, 2);
+    ctx.fill();
+    ctx.stroke();
+    roundRect(ctx, 20, 53, 8, 8, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#334155';
+    roundRect(ctx, 9, 36, 18, 18, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Hi-vis lime apprentice shirt
+    ctx.fillStyle = '#84cc16';
+    roundRect(ctx, 8, 22, 20, 15, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(9, 30, 18, 2.5);
+
+    // Head & backwards cap
+    ctx.fillStyle = '#f8ad68';
+    roundRect(ctx, 11, 8, 16, 14, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.arc(19, 10, 8.5, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    roundRect(ctx, 5, 9, 10, 3, 1.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Eye
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(23, 14, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(23.6, 14, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Orange leaf blower & nozzle pointing right
+    ctx.fillStyle = '#f97316';
+    roundRect(ctx, 18, 27, 14, 10, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#334155';
+    roundRect(ctx, 31, 30, 15, 5, 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
   // Collectibles
   createSmoothTexture(scene, 'item-clipboard', 34, 34, (ctx) => {
     ctx.strokeStyle = INK;

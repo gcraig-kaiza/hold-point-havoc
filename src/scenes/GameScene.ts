@@ -369,6 +369,21 @@ export class GameScene extends Phaser.Scene {
     );
 
     this.hazardMgr.update(delta);
+    for (const gust of this.hazardMgr.getActiveLeafBlowerGusts()) {
+      const dx = this.playerCtrl.sprite.x - gust.x;
+      const dy = Math.abs(this.playerCtrl.sprite.y - gust.y);
+      if (dy <= 40 && dx * gust.dir >= -12 && dx * gust.dir <= gust.range) {
+        this.playerCtrl.applyWindPush(gust.dir * 210 * (delta / 1000), gust.dir * 24);
+        if (Math.random() < 0.3) {
+          this.spawnParticles(
+            this.playerCtrl.sprite.x - gust.dir * 12,
+            this.playerCtrl.sprite.y + 8,
+            0xe2e8f0,
+            2,
+          );
+        }
+      }
+    }
     if (this.magpieDeflectCooldownMs > 0) {
       this.magpieDeflectCooldownMs = Math.max(0, this.magpieDeflectCooldownMs - delta);
     }

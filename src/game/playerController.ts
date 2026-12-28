@@ -97,6 +97,13 @@ export class PlayerController {
     return this.isOnSmoko;
   }
 
+  public applyWindPush(deltaX: number, velocityBoostX: number): void {
+    if (this.isClimbing || this.celebrateAnim) return;
+    this.sprite.x = Phaser.Math.Clamp(this.sprite.x + deltaX, 22, GAME_WIDTH - 22);
+    this.body.setVelocityX(this.body.velocity.x + velocityBoostX);
+    this.resetSmoko();
+  }
+
   public triggerAuditFreeze(durationMs: number): void {
     this.auditFreezeRemainingMs = Math.max(this.auditFreezeRemainingMs, durationMs);
     this.resetSmoko();

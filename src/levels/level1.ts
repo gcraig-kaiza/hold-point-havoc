@@ -76,6 +76,17 @@ export const LEVEL_1: LevelDefinition = {
       direction: 1,
       swingRadius: 34,
     },
+    {
+      id: 'l1-blower-1',
+      type: 'leaf_blower',
+      x: 150,
+      y: 294,
+      speed: 1,
+      direction: 1,
+      intervalMs: 3800,
+      warningMs: 800,
+      swingRadius: 210,
+    },
   ],
   collectibles: [
     { id: 'l1-cb-1', type: 'clipboard', x: 730, y: 392 },

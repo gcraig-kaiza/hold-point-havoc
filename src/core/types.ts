@@ -17,7 +17,8 @@ export type HazardType =
   | 'excavator'
   | 'loose_scaffold'
   | 'magpie'
-  | 'portaloo';
+  | 'portaloo'
+  | 'leaf_blower';
 
 export type CollectibleType = 'clipboard' | 'certificate' | 'hard_hat';
 
