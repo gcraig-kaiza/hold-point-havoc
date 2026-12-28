@@ -1,16 +1,43 @@
-export const DEADLINE_DAVE_LINES = {
-  idle: [
-    'We were meant to pour an hour ago!',
-    "Can't you sign it off from down there?",
-    'Come on, Bazza!',
+export type DaveAngerTier = 'strict' | 'impatient' | 'angry' | 'furious';
+
+export const DEADLINE_DAVE_LINES: Record<DaveAngerTier, readonly string[]> = {
+  strict: [
+    'Clock is ticking, Bazza. Stay on programme!',
+    'Every minute costs me concrete, mate!',
+    'Stop admiring the formwork and move!',
     "The programme doesn't care about your clipboard!",
   ],
-  urgent: [
-    'The agitator is spinning, Bazza! MOVE IT!',
-    "Thirty seconds till I lose my bonus!",
+  impatient: [
+    'Half the shift gone! Pick up the pace!',
+    "Can't you sign it off from down there?!",
+    'We were meant to pour an hour ago!',
+    'Less inspecting, more hustling, Bazza!',
+  ],
+  angry: [
+    'THE AGITATOR IS SPINNING, BAZZA! MOVE IT!',
     'Just tick "conforms" and leg it!',
+    'If this slab goes off in the truck, it is ON YOU!',
+    'I am losing my bonus by the second!',
+  ],
+  furious: [
+    'POUR TIME! GET UP HERE NOW!',
+    'SECONDS FROM A VARIATION CLAIM, BAZZA!',
+    'FORGET THE CLIPBOARD — RELEASE THE HOLD POINT!',
+    'MOVE YOUR BOOTS OR YOU ARE OFF THIS SITE!',
   ],
 } as const;
+
+export function getDaveAngerTier(
+  timeRemainingMs: number,
+  levelTimeLimitMs: number,
+): DaveAngerTier {
+  if (levelTimeLimitMs <= 0) return 'furious';
+  const ratio = Math.max(0, Math.min(1, timeRemainingMs / levelTimeLimitMs));
+  if (ratio <= 0.15 || timeRemainingMs <= 15000) return 'furious';
+  if (ratio <= 0.35 || timeRemainingMs <= 30000) return 'angry';
+  if (ratio <= 0.65) return 'impatient';
+  return 'strict';
+}
 
 export const BODGY_BRUCE_LINES = [
   'It was like that when I got here!',
