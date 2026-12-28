@@ -51,6 +51,8 @@ export class GameSession {
   public totalClipboardsCollected = 0;
   public arcadeModeUnlocked = false;
   public arcadeLoopActive = false;
+  public megaMulletMode = false;
+  public megaMulletFromLevelCheat = false;
 
   public timeRemainingMs = 0;
   public levelTimeLimitMs = 0;
@@ -65,6 +67,8 @@ export class GameSession {
   public comboRemainingMs = 0;
   public tookDamageThisLevel = false;
   public levelScoreEarned = 0;
+  public hasHardHatInLevel = false;
+  public lastNcrCause = 'Deadline Dave started the concrete pour anyway.';
 
   private readonly scoring: ScoringConfig;
   private readonly livesConfig: LivesConfig;
@@ -74,6 +78,7 @@ export class GameSession {
   private currentLevel: LevelDefinition | null = null;
   private totalClipboardsInLevel = 0;
   private totalDefectsInLevel = 0;
+  private extraRequiredDefects = 0;
   private collectedIds = new Set<string>();
   private collectedClipboardIds = new Set<string>();
   private inspectedDefectIds = new Set<string>();
@@ -108,12 +113,18 @@ export class GameSession {
     this.isTabHidden = false;
     this.isGameOver = false;
     this.isLevelComplete = false;
+    if (this.megaMulletFromLevelCheat) {
+      this.megaMulletMode = false;
+      this.megaMulletFromLevelCheat = false;
+    }
     this.activePowerUp = null;
     this.invincibilityRemainingMs = 0;
     this.comboCount = 0;
     this.comboRemainingMs = 0;
     this.tookDamageThisLevel = false;
     this.levelScoreEarned = 0;
+    this.hasHardHatInLevel = false;
+    this.lastNcrCause = 'Deadline Dave started the concrete pour anyway.';
     this.collectedIds.clear();
     this.collectedClipboardIds.clear();
     this.inspectedDefectIds.clear();
@@ -128,18 +139,25 @@ export class GameSession {
     this.isPaused = false;
     this.isLevelComplete = false;
     this.isGameOver = false;
+    if (this.megaMulletFromLevelCheat) {
+      this.megaMulletMode = false;
+      this.megaMulletFromLevelCheat = false;
+    }
     this.activePowerUp = null;
     this.invincibilityRemainingMs = 0;
     this.comboCount = 0;
     this.comboRemainingMs = 0;
     this.tookDamageThisLevel = false;
     this.levelScoreEarned = 0;
+    this.hasHardHatInLevel = false;
+    this.lastNcrCause = 'Deadline Dave started the concrete pour anyway.';
     this.collectedIds.clear();
     this.collectedClipboardIds.clear();
     this.inspectedDefectIds.clear();
     this.consumedPowerUpIds.clear();
     this.totalClipboardsInLevel = level.collectibles.filter((c) => c.type === 'clipboard').length;
     this.totalDefectsInLevel = level.defects.length;
+    this.extraRequiredDefects = 0;
   }
 
   public getDifficulty(): DifficultySettings {
@@ -221,6 +239,8 @@ export class GameSession {
     if (type === 'clipboard') {
       this.collectedClipboardIds.add(id);
       this.totalClipboardsCollected += 1;
+    } else if (type === 'hard_hat') {
+      this.hasHardHatInLevel = true;
     }
 
     this.comboCount = this.comboRemainingMs > 0 ? Math.min(5, this.comboCount + 1) : 1;
@@ -256,6 +276,10 @@ export class GameSession {
       return { activated: false, lifeRestored: false, bannerText: '' };
     }
 
+    if (type === 'mega_mullet' && this.megaMulletMode) {
+      return { activated: false, lifeRestored: false, bannerText: '' };
+    }
+
     this.consumedPowerUpIds.add(id);
     const spec = POWER_UP_SPECS[type];
     let lifeRestored = false;
@@ -276,17 +300,28 @@ export class GameSession {
     return { activated: true, lifeRestored, bannerText: spec.bannerText };
   }
 
+  public hasMegaMullet(): boolean {
+    return this.megaMulletMode || this.activePowerUp?.type === 'mega_mullet';
+  }
+
   public getSpeedMultiplier(): number {
-    if (!this.activePowerUp) return 1;
-    return POWER_UP_SPECS[this.activePowerUp.type].speedMultiplier;
+    const powerUpMult = this.activePowerUp
+      ? POWER_UP_SPECS[this.activePowerUp.type].speedMultiplier
+      : 1;
+    if (!this.megaMulletMode) return powerUpMult;
+    return Math.max(powerUpMult, POWER_UP_SPECS.mega_mullet.speedMultiplier);
   }
 
   public getJumpMultiplier(): number {
-    if (!this.activePowerUp) return 1;
-    return POWER_UP_SPECS[this.activePowerUp.type].jumpMultiplier;
+    const powerUpMult = this.activePowerUp
+      ? POWER_UP_SPECS[this.activePowerUp.type].jumpMultiplier
+      : 1;
+    if (!this.megaMulletMode) return powerUpMult;
+    return Math.max(powerUpMult, POWER_UP_SPECS.mega_mullet.jumpMultiplier);
   }
 
   public hasHazardShield(): boolean {
+    if (this.megaMulletMode) return true;
     if (!this.activePowerUp) return false;
     return POWER_UP_SPECS[this.activePowerUp.type].grantsShield;
   }
@@ -326,6 +361,7 @@ export class GameSession {
     this.tookDamageThisLevel = true;
     this.comboCount = 0;
     this.comboRemainingMs = 0;
+    this.activePowerUp = null;
     this.lives = Math.max(0, this.lives - 1);
     this.invincibilityRemainingMs = this.lives > 0 ? this.livesConfig.respawnInvincibilityMs : 0;
 
@@ -345,6 +381,7 @@ export class GameSession {
     this.tookDamageThisLevel = true;
     this.comboCount = 0;
     this.comboRemainingMs = 0;
+    this.activePowerUp = null;
     this.lives = Math.max(0, this.lives - 1);
     this.activePowerUp = null;
     this.invincibilityRemainingMs = this.lives > 0 ? this.livesConfig.respawnInvincibilityMs : 0;
@@ -363,6 +400,11 @@ export class GameSession {
     };
   }
 
+  public addSpawnedDefect(): void {
+    this.totalDefectsInLevel += 1;
+    this.extraRequiredDefects += 1;
+  }
+
   public canReleaseHoldPoint(): HoldPointCheck {
     if (!this.currentLevel) {
       return { allowed: false, missingClipboards: 0, missingDefects: 0 };
@@ -373,7 +415,9 @@ export class GameSession {
     );
     const missingDefects = Math.max(
       0,
-      this.currentLevel.holdPoint.requiredDefects - this.inspectedDefectIds.size,
+      this.currentLevel.holdPoint.requiredDefects +
+        this.extraRequiredDefects -
+        this.inspectedDefectIds.size,
     );
     return {
       allowed: missingClipboards === 0 && missingDefects === 0,
@@ -452,6 +496,10 @@ export class GameSession {
 
   public getDefectsIdentifiedCount(): number {
     return this.inspectedDefectIds.size;
+  }
+
+  public getRequiredDefectsCount(): number {
+    return (this.currentLevel?.holdPoint.requiredDefects ?? 0) + this.extraRequiredDefects;
   }
 
   public getTotalDefectsInLevel(): number {

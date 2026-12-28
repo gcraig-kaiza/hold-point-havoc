@@ -38,7 +38,7 @@ export interface LivesConfig {
 }
 
 export const DEFAULT_LIVES_CONFIG: LivesConfig = {
-  initialLives: 3,
+  initialLives: 1,
   maxLives: 5,
   extraLifeThresholds: [10000, 25000, 50000, 100000],
   respawnInvincibilityMs: 2200,
@@ -87,12 +87,36 @@ export const POWER_UP_SPECS = {
     bannerText: 'Golden Clipboard Shield!',
   },
   mega_mullet: {
-    durationMs: 8500,
+    durationMs: 5000,
     speedMultiplier: 1.2,
     jumpMultiplier: 1.1,
     grantsShield: true,
     restoresLife: 0,
-    bannerText: 'MEGA MULLET ACTIVATED!',
+    bannerText: 'MEGA MULLET MODE! (5s)',
+  },
+  bunnings_snag: {
+    durationMs: 7000,
+    speedMultiplier: 1.22,
+    jumpMultiplier: 1.18,
+    grantsShield: false,
+    restoresLife: 0,
+    bannerText: 'Bunnings Snag! Onion-powered boost!',
+  },
+  duct_tape: {
+    durationMs: 0,
+    speedMultiplier: 1,
+    jumpMultiplier: 1,
+    grantsShield: false,
+    restoresLife: 0,
+    bannerText: 'Bodgy Bruce: "She\'ll be right!" (Defect spawned!)',
+  },
+  beer: {
+    durationMs: 5000,
+    speedMultiplier: 1,
+    jumpMultiplier: 1,
+    grantsShield: false,
+    restoresLife: 0,
+    bannerText: 'Warm tinnie! Controls reversed for 5s!',
   },
 } as const satisfies Record<string, PowerUpSpec>;
 
@@ -109,6 +133,7 @@ export const PLAYER_MOVEMENT_CONFIG = {
   coyoteTimeMs: 120,
   jumpBufferMs: 130,
   maxFallSpeed: 560,
+  mulletGlideMaxFallSpeed: 110,
   spriteWidth: 52,
   spriteHeight: 68,
   hitboxWidth: 22,

@@ -153,7 +153,7 @@ export class HudScene extends Phaser.Scene {
     const cb = s.getClipboardsCollectedCount();
     const cbReq = level.holdPoint.requiredClipboards;
     const def = s.getDefectsIdentifiedCount();
-    const defReq = level.holdPoint.requiredDefects;
+    const defReq = s.getRequiredDefectsCount();
     this.reqText.setText(`CB:${cb}/${cbReq}  DEF:${def}/${defReq}`);
     this.reqText.setColor(cb >= cbReq && def >= defReq ? '#22c55e' : '#fdf4db');
 

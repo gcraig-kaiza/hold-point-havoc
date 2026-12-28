@@ -15,7 +15,10 @@ export type HazardType =
   | 'crane_load'
   | 'concrete_drip'
   | 'excavator'
-  | 'loose_scaffold';
+  | 'loose_scaffold'
+  | 'magpie'
+  | 'portaloo'
+  | 'leaf_blower';
 
 export type CollectibleType = 'clipboard' | 'certificate' | 'hard_hat';
 
@@ -24,7 +27,10 @@ export type PowerUpType =
   | 'sausage_roll'
   | 'steel_boots'
   | 'golden_clipboard'
-  | 'mega_mullet';
+  | 'mega_mullet'
+  | 'bunnings_snag'
+  | 'duct_tape'
+  | 'beer';
 
 export type DefectKind =
   | 'cracked_concrete'

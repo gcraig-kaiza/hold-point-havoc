@@ -10,8 +10,11 @@ import {
   CLIPBOARD_KEV_LINES,
   CONCRETE_COL_LINES,
   DEADLINE_DAVE_LINES,
+  DEADLINE_DAVE_SMOKO_LINES,
+  DEADLINE_DAVE_BEER_LINES,
   BODGY_BRUCE_LINES,
   SAFETY_SHAZZA_LINES,
+  SAFETY_SHAZZA_AUDIT_LINES,
   getDaveAngerTier,
   pickRandomLine,
   type DaveAngerTier,
@@ -62,6 +65,7 @@ interface RuntimeDefect {
 interface RuntimePowerUp {
   readonly def: PowerUpDef;
   readonly sprite: Phaser.Physics.Arcade.Sprite;
+  readonly sparkles?: Phaser.GameObjects.Star[];
 }
 
 const DAVE_ANGER_STYLES: Record<
@@ -145,6 +149,9 @@ export class GameScene extends Phaser.Scene {
   private speechBubble!: Phaser.GameObjects.Text;
   private speechTimerMs = 0;
   private npcChatterTimerMs = 4500;
+  private shazzaAuditTimerMs = 10000;
+  private magpieDeflectCooldownMs = 0;
+  private cheatKeyHistory: string[] = [];
   private daveAngerTier: DaveAngerTier = 'strict';
   private daveAngerBadge: Phaser.GameObjects.Text | null = null;
   private daveAnimTimeMs = 0;
@@ -169,6 +176,9 @@ export class GameScene extends Phaser.Scene {
     this.daveAnimTimeMs = 0;
     this.daveLookTimerMs = 2200;
     this.npcChatterTimerMs = 4500;
+    this.shazzaAuditTimerMs = 10000;
+    this.magpieDeflectCooldownMs = 0;
+    this.cheatKeyHistory = [];
 
     const session = gameContext.session;
     this.level = getLevelByIndex(session.currentLevelIndex);
@@ -197,6 +207,15 @@ export class GameScene extends Phaser.Scene {
         onJump: () => gameContext.sound.playSfx('jump'),
         onClimbStep: () => gameContext.sound.playSfx('climb'),
         onFellOutOfBounds: () => this.handleDamage(true),
+        onSmokoStart: () => {
+          const style = DAVE_ANGER_STYLES.angry;
+          gameContext.sound.playSfx('timerWarning');
+          this.showSpeechBubble(
+            `Deadline Dave: "${pickRandomLine(DEADLINE_DAVE_SMOKO_LINES)}"`,
+            style.bubbleBg,
+            style.bubbleText,
+          );
+        },
       },
     );
 
@@ -247,7 +266,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(
       this.playerCtrl.sprite,
       this.hazardMgr.group,
-      () => this.handleDamage(false),
+      (_player, hazardObj) =>
+        this.handleDamage(false, hazardObj as Phaser.Physics.Arcade.Sprite),
       undefined,
       this,
     );
@@ -292,9 +312,20 @@ export class GameScene extends Phaser.Scene {
 
     // Hidden testing shortcut: Ctrl + 1..4 jumps directly to that level
     this.input.keyboard?.on('keydown', this.handleDebugLevelJump, this);
+    this.input.keyboard?.on('keydown', this.handleCheatCodeKey, this);
 
-    gameContext.sound.setMusicTempoMultiplier(DAVE_ANGER_STYLES.strict.tempoMultiplier);
+    gameContext.sound.setMusicTempoMultiplier(
+      this.getEffectiveTempoMultiplier(DAVE_ANGER_STYLES.strict.tempoMultiplier),
+    );
     gameContext.sound.startMusic();
+
+    if (gameContext.session.megaMulletMode) {
+      this.showSpeechBubble(
+        'MEGA MULLET MODE! Hold JUMP while falling to glide!',
+        '#422006',
+        '#fde047',
+      );
+    }
   }
 
   public update(_time: number, delta: number): void {
@@ -312,10 +343,16 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    const tick = session.tick(delta);
+    const tickDelta = this.playerCtrl.isOnSmokoBreak() ? delta * 1.5 : delta;
+    const tick = session.tick(tickDelta);
     if (tick.timeExpired) {
       this.handleTimeExpired();
       return;
+    }
+    if (tick.powerUpExpired === 'mega_mullet') {
+      gameContext.sound.setMusicTempoMultiplier(
+        this.getEffectiveTempoMultiplier(DAVE_ANGER_STYLES[this.daveAngerTier].tempoMultiplier),
+      );
     }
 
     this.updateMovingPlatforms(delta);
@@ -327,13 +364,35 @@ export class GameScene extends Phaser.Scene {
       session.getSpeedMultiplier(),
       session.getJumpMultiplier(),
       session.isInvincible(),
-      session.activePowerUp?.type === 'mega_mullet',
+      session.hasMegaMullet(),
+      session.hasMegaMullet(),
+      session.hasHardHatInLevel,
+      session.activePowerUp?.type === 'beer',
     );
 
     this.hazardMgr.update(delta);
+    for (const gust of this.hazardMgr.getActiveLeafBlowerGusts()) {
+      const dx = this.playerCtrl.sprite.x - gust.x;
+      const dy = Math.abs(this.playerCtrl.sprite.y - gust.y);
+      if (dy <= 40 && dx * gust.dir >= -12 && dx * gust.dir <= gust.range) {
+        this.playerCtrl.applyWindPush(gust.dir * 210 * (delta / 1000), gust.dir * 24);
+        if (Math.random() < 0.3) {
+          this.spawnParticles(
+            this.playerCtrl.sprite.x - gust.dir * 12,
+            this.playerCtrl.sprite.y + 8,
+            0xe2e8f0,
+            2,
+          );
+        }
+      }
+    }
+    if (this.magpieDeflectCooldownMs > 0) {
+      this.magpieDeflectCooldownMs = Math.max(0, this.magpieDeflectCooldownMs - delta);
+    }
     this.checkCollectiblesAndPowerUps();
     this.updateContextualInteraction(input.interactJustPressed);
     this.updateHoldPointVisuals();
+    this.updateShazzaAudit(delta);
     this.updateSpeechBubble(delta);
   }
 
@@ -426,6 +485,36 @@ export class GameScene extends Phaser.Scene {
 
   private buildPowerUps(): void {
     for (const pu of this.level.powerUps) {
+      let sparkles: Phaser.GameObjects.Star[] | undefined;
+      if (pu.type === 'mega_mullet') {
+        const offsets = [
+          { dx: -18, dy: -12, delay: 0, color: 0xfde047 },
+          { dx: 18, dy: -10, delay: 180, color: 0xfef9c3 },
+          { dx: -14, dy: 12, delay: 340, color: 0xfbbf24 },
+          { dx: 16, dy: 10, delay: 520, color: 0xfde047 },
+        ];
+        sparkles = offsets.map((o) => {
+          const star = this.add
+            .star(pu.x + o.dx, pu.y + o.dy, 4, 1.8, 5.5, o.color)
+            .setDepth(15)
+            .setScale(0.35)
+            .setAlpha(0.2);
+          this.tweens.add({
+            targets: star,
+            scaleX: 1.15,
+            scaleY: 1.15,
+            alpha: 1,
+            angle: 45,
+            duration: 420,
+            delay: o.delay,
+            ease: 'Sine.easeInOut',
+            yoyo: true,
+            repeat: -1,
+          });
+          return star;
+        });
+      }
+
       const sprite = this.physics.add.sprite(pu.x, pu.y, `pu-${pu.type}`).setDepth(14);
       (sprite.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
       this.tweens.add({
@@ -435,7 +524,7 @@ export class GameScene extends Phaser.Scene {
         yoyo: true,
         repeat: -1,
       });
-      this.powerUps.push({ def: pu, sprite });
+      this.powerUps.push({ def: pu, sprite, sparkles });
     }
   }
 
@@ -595,6 +684,13 @@ export class GameScene extends Phaser.Scene {
             res.comboCount > 1 ? '#38bdf8' : '#facc15',
           );
           this.spawnParticles(item.sprite.x, item.sprite.y, 0xfacc15, 8);
+          if (item.def.type === 'hard_hat') {
+            this.showSpeechBubble(
+              'Safety Shazza: "Hard hat on! PPE compliant, Bazza!"',
+              '#14532d',
+              '#bbf7d0',
+            );
+          }
           if (res.extraLifeAwarded) {
             gameContext.sound.playSfx('extraLife');
             this.showSpeechBubble('1UP! EXTRA LIFE AWARDED!');
@@ -609,10 +705,37 @@ export class GameScene extends Phaser.Scene {
         const res = session.activatePowerUp(pu.def.id, pu.def.type);
         if (res.activated) {
           pu.sprite.setVisible(false);
+          pu.sparkles?.forEach((s) => s.setVisible(false));
           (pu.sprite.body as Phaser.Physics.Arcade.Body).enable = false;
-          gameContext.sound.playSfx('powerUp');
-          this.showSpeechBubble(res.bannerText);
-          this.spawnParticles(pu.sprite.x, pu.sprite.y, 0x38bdf8, 12);
+          gameContext.sound.playSfx(
+            pu.def.type === 'bunnings_snag'
+              ? 'snagSizzle'
+              : pu.def.type === 'duct_tape' || pu.def.type === 'beer'
+                ? 'timerWarning'
+                : 'powerUp',
+          );
+          if (pu.def.type === 'mega_mullet') {
+            gameContext.sound.setMusicTempoMultiplier(
+              this.getEffectiveTempoMultiplier(
+                DAVE_ANGER_STYLES[this.daveAngerTier].tempoMultiplier,
+              ),
+            );
+          }
+          if (pu.def.type === 'duct_tape') {
+            this.spawnDuctTapeDefect(pu.def.id);
+            this.showSpeechBubble(res.bannerText, '#7f1d1d', '#fde047');
+            this.spawnParticles(pu.sprite.x, pu.sprite.y, 0x94a3b8, 12);
+          } else if (pu.def.type === 'beer') {
+            this.showSpeechBubble(
+              `Deadline Dave: "${pickRandomLine(DEADLINE_DAVE_BEER_LINES)}" (Controls reversed!)`,
+              '#78350f',
+              '#fef3c7',
+            );
+            this.spawnParticles(pu.sprite.x, pu.sprite.y, 0xfde047, 12);
+          } else {
+            this.showSpeechBubble(res.bannerText);
+            this.spawnParticles(pu.sprite.x, pu.sprite.y, 0x38bdf8, 12);
+          }
         }
       }
     }
@@ -726,6 +849,7 @@ export class GameScene extends Phaser.Scene {
     this.levelEnding = true;
     this.playerCtrl.triggerCelebratePose();
     gameContext.sound.stopMusic();
+    gameContext.sound.playSfx('holdPointStamp');
     gameContext.sound.playSfx('levelComplete');
     this.spawnParticles(this.level.holdPoint.x, this.level.holdPoint.y, 0x22c55e, 20);
     this.showSpeechBubble(summary.message);
@@ -736,12 +860,48 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private handleDamage(fellOutOfBounds: boolean): void {
+  private handleDamage(
+    fellOutOfBounds: boolean,
+    hazardSprite?: Phaser.Physics.Arcade.Sprite,
+  ): void {
     if (this.levelEnding) return;
+
+    if (
+      !fellOutOfBounds &&
+      hazardSprite?.texture.key === 'hazard-magpie' &&
+      gameContext.session.hasHardHatInLevel
+    ) {
+      if (this.magpieDeflectCooldownMs <= 0) {
+        this.magpieDeflectCooldownMs = 900;
+        gameContext.sound.playSfx('uiClick');
+        this.spawnParticles(
+          this.playerCtrl.sprite.x,
+          this.playerCtrl.sprite.y - 24,
+          0xfacc15,
+          6,
+        );
+        this.showSpeechBubble(
+          'CARK! Hard hat deflected the swooping magpie!',
+          '#14532d',
+          '#bbf7d0',
+        );
+      }
+      return;
+    }
+
     const res = gameContext.session.applyDamage(fellOutOfBounds);
     if (!res.damaged) return;
 
-    gameContext.sound.playSfx('damage');
+    gameContext.session.lastNcrCause = this.describeNcrCause(fellOutOfBounds, hazardSprite);
+
+    gameContext.sound.playSfx(fellOutOfBounds ? 'sadTrombone' : 'damage');
+    gameContext.sound.setMusicTempoMultiplier(
+      res.gameOver
+        ? 1.0
+        : this.getEffectiveTempoMultiplier(
+            DAVE_ANGER_STYLES[this.daveAngerTier].tempoMultiplier,
+          ),
+    );
     this.cameras.main.shake(180, 0.012);
     this.cameras.main.flash(160, 220, 38, 38);
     this.spawnParticles(this.playerCtrl.sprite.x, this.playerCtrl.sprite.y, 0xef4444, 12);
@@ -762,6 +922,8 @@ export class GameScene extends Phaser.Scene {
 
   private handleTimeExpired(): void {
     if (this.levelEnding) return;
+    gameContext.session.lastNcrCause =
+      'Concrete went off in the truck while Bazza inspected.';
     const res = gameContext.session.handleTimeExpired();
     gameContext.sound.playSfx('damage');
     this.cameras.main.shake(200, 0.014);
@@ -777,7 +939,9 @@ export class GameScene extends Phaser.Scene {
 
     const strictStyle = DAVE_ANGER_STYLES.strict;
     this.daveAngerTier = 'strict';
-    gameContext.sound.setMusicTempoMultiplier(strictStyle.tempoMultiplier);
+    gameContext.sound.setMusicTempoMultiplier(
+      this.getEffectiveTempoMultiplier(strictStyle.tempoMultiplier),
+    );
 
     const furiousStyle = DAVE_ANGER_STYLES.furious;
     this.showSpeechBubble(
@@ -839,13 +1003,186 @@ export class GameScene extends Phaser.Scene {
 
     if (tier !== this.daveAngerTier) {
       this.daveAngerTier = tier;
-      gameContext.sound.setMusicTempoMultiplier(style.tempoMultiplier);
+      gameContext.sound.setMusicTempoMultiplier(
+        this.getEffectiveTempoMultiplier(style.tempoMultiplier),
+      );
+      if (tier === 'furious') {
+        gameContext.sound.playSfx('daveFurious');
+      }
       this.showDaveLine(tier);
       this.spawnDaveShockwave(dave.sprite.x, dave.sprite.y - 10, tier);
       this.npcChatterTimerMs = style.chatterMs;
       return true;
     }
     return false;
+  }
+
+  private updateShazzaAudit(deltaMs: number): void {
+    const session = gameContext.session;
+    if (
+      session.hasHardHatInLevel ||
+      this.level.hazards.some((h) => h.type === 'magpie')
+    ) {
+      return;
+    }
+
+    this.shazzaAuditTimerMs -= deltaMs;
+    if (this.shazzaAuditTimerMs > 0) return;
+
+    this.shazzaAuditTimerMs = 15000;
+    if (session.isInvincible() || this.playerCtrl.isOnLadder()) return;
+
+    this.playerCtrl.triggerAuditFreeze(2000);
+    gameContext.sound.playSfx('timerWarning');
+    this.showSpeechBubble(
+      `Safety Shazza: "${pickRandomLine(SAFETY_SHAZZA_AUDIT_LINES)}"`,
+      '#831843',
+      '#fbcfe8',
+    );
+
+    const px = this.playerCtrl.sprite.x;
+    const py = this.playerCtrl.sprite.y;
+    const sideOffset = px > GAME_WIDTH * 0.5 ? -40 : 40;
+    const auditShazza = this.add
+      .sprite(px + sideOffset, py, 'npc-safety_shazza')
+      .setDepth(25)
+      .setFlipX(sideOffset > 0)
+      .setScale(0.35);
+
+    this.tweens.add({
+      targets: auditShazza,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 180,
+      ease: 'Back.easeOut',
+    });
+
+    this.time.delayedCall(2000, () => {
+      if (!auditShazza.scene) return;
+      this.tweens.add({
+        targets: auditShazza,
+        alpha: 0,
+        scaleX: 0.5,
+        scaleY: 0.5,
+        duration: 160,
+        onComplete: () => auditShazza.destroy(),
+      });
+    });
+
+    const ring = this.add
+      .circle(px, py, 14)
+      .setStrokeStyle(3, 0xf472b6, 0.95)
+      .setDepth(54);
+    this.tweens.add({
+      targets: ring,
+      radius: 68,
+      alpha: 0,
+      duration: 420,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+  }
+
+  private describeNcrCause(
+    fellOutOfBounds: boolean,
+    hazardSprite?: Phaser.Physics.Arcade.Sprite,
+  ): string {
+    if (fellOutOfBounds) {
+      return 'Bazza stepped off the scaffolding into thin air.';
+    }
+    switch (hazardSprite?.texture.key) {
+      case 'hazard-pipe':
+        return 'Bazza got bowled over by an unsecured concrete pipe.';
+      case 'hazard-wheelbarrow':
+        return "Flattened by Bodgy Bruce's runaway wheelbarrow.";
+      case 'hazard-spanner':
+        return 'Dropped spanner from height (no tool lanyard).';
+      case 'hazard-crane-load':
+        return 'Swinging crane load collected Bazza mid-stride.';
+      case 'hazard-concrete-drip':
+        return 'Leaking concrete bucket turned Bazza into a statue.';
+      case 'hazard-excavator':
+        return 'Bazza lost a game of chicken with an excavator.';
+      case 'hazard-magpie':
+        return 'Swooping magpie enforced no-fly zone (no hard hat).';
+      case 'hazard-portaloo':
+      case 'hazard-poo':
+        return 'Direct hit from a rogue Port-a-Loo projectile.';
+      default:
+        return 'Site hazard breach during active concrete pour.';
+    }
+  }
+
+  private spawnDuctTapeDefect(sourceId: string): void {
+    gameContext.session.addSpawnedDefect();
+    const px = this.playerCtrl.sprite.x;
+    const py = this.playerCtrl.sprite.y;
+    const candidates = this.level.platforms
+      .filter((p) => p.type !== 'unstable')
+      .map((p) => ({
+        x: Phaser.Math.Clamp(p.x + (p.x > px ? -40 : 40), 60, GAME_WIDTH - 60),
+        y: p.y - 30,
+      }))
+      .filter(
+        (pt) =>
+          Phaser.Math.Distance.Between(pt.x, pt.y, px, py) > 160 &&
+          Phaser.Math.Distance.Between(pt.x, pt.y, this.level.holdPoint.x, this.level.holdPoint.y) > 70,
+      );
+
+    candidates.sort(
+      (a, b) =>
+        Phaser.Math.Distance.Between(b.x, b.y, px, py) -
+        Phaser.Math.Distance.Between(a.x, a.y, px, py),
+    );
+    const chosen = candidates[0] ?? {
+      x: px > GAME_WIDTH / 2 ? 160 : GAME_WIDTH - 160,
+      y: 212,
+    };
+
+    const def: DefectDef = {
+      id: `${sourceId}-defect`,
+      kind: 'dodgy_grout',
+      x: chosen.x,
+      y: chosen.y,
+      comment: 'Bodgy Bruce duct-taped this together. Unbelievable.',
+    };
+    const sprite = this.add.sprite(chosen.x, chosen.y, 'defect-open').setDepth(12).setScale(0.3);
+    this.tweens.add({
+      targets: sprite,
+      scale: 1.08,
+      duration: 240,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        if (!sprite.scene) return;
+        this.tweens.add({
+          targets: sprite,
+          scale: 1.0,
+          duration: 500,
+          yoyo: true,
+          repeat: -1,
+        });
+      },
+    });
+    const alertRing = this.add
+      .circle(chosen.x, chosen.y, 12)
+      .setStrokeStyle(3, 0xef4444, 0.95)
+      .setDepth(54);
+    this.tweens.add({
+      targets: alertRing,
+      radius: 56,
+      alpha: 0,
+      duration: 520,
+      ease: 'Cubic.easeOut',
+      onComplete: () => alertRing.destroy(),
+    });
+    this.defects.push({ def, sprite });
+  }
+
+  private getEffectiveTempoMultiplier(baseTempo: number): number {
+    if (gameContext.session.megaMulletMode) {
+      return baseTempo * 1.5;
+    }
+    return baseTempo * (gameContext.session.hasMegaMullet() ? 1.25 : 1);
   }
 
   private spawnDaveShockwave(x: number, y: number, tier: DaveAngerTier): void {
@@ -986,9 +1323,45 @@ export class GameScene extends Phaser.Scene {
     this.scene.restart();
   }
 
+  private handleCheatCodeKey(event: KeyboardEvent): void {
+    if (event.ctrlKey || this.levelEnding || gameContext.session.isPaused) return;
+    const token = event.key.length === 1 ? event.key.toUpperCase() : event.code;
+    this.cheatKeyHistory.push(token);
+    if (this.cheatKeyHistory.length > 10) {
+      this.cheatKeyHistory.shift();
+    }
+    const tail6 = this.cheatKeyHistory.slice(-6).join('');
+    const tail8 = this.cheatKeyHistory.slice(-8).join(',');
+    if (
+      tail6 === 'MULLET' ||
+      tail8 === 'ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight'
+    ) {
+      this.cheatKeyHistory = [];
+      this.activateMegaMulletMode();
+    }
+  }
+
+  private activateMegaMulletMode(): void {
+    const session = gameContext.session;
+    if (!session.megaMulletMode) {
+      session.megaMulletMode = true;
+      session.megaMulletFromLevelCheat = true;
+    }
+    gameContext.sound.playSfx('powerUp');
+    gameContext.sound.setMusicTempoMultiplier(
+      this.getEffectiveTempoMultiplier(DAVE_ANGER_STYLES[this.daveAngerTier].tempoMultiplier),
+    );
+    this.showSpeechBubble(
+      'MEGA MULLET MODE! 1.5x tempo & hold JUMP to glide!',
+      '#422006',
+      '#fde047',
+    );
+  }
+
   private cleanup(): void {
     gameContext.sound.setMusicTempoMultiplier(1.0);
     this.input.keyboard?.off('keydown', this.handleDebugLevelJump, this);
+    this.input.keyboard?.off('keydown', this.handleCheatCodeKey, this);
     this.events.off('request-pause', this.triggerPause, this);
     this.events.off('crt-toggled', this.syncCrtVisibility, this);
     this.inputCtrl?.destroy();

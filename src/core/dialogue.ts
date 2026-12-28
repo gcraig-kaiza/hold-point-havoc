@@ -59,6 +59,13 @@ export const SAFETY_SHAZZA_LINES = [
   'That hazard was NOT on the SWMS!',
 ] as const;
 
+export const SAFETY_SHAZZA_AUDIT_LINES = [
+  "SURPRISE AUDIT! WHERE'S YOUR HARD HAT, BAZZA?!",
+  'STOP WORK NOTICE! NO HARD HAT, NO WORK!',
+  'SITE SAFETY BREACH! PUT YOUR LID ON, MATE!',
+  "THAT'S A PPE NON-CONFORMANCE, BAZZA!",
+] as const;
+
 export const CONCRETE_COL_LINES = [
   'Drum is turning, mate! Waiting on you!',
   'This slump test is getting slumpier!',
@@ -71,6 +78,20 @@ export const BAZZA_DEFECT_COMMENTS = [
   'Who signed this bloody thing off?',
   'Nice work, Bruce. Almost looks finished.',
   "She'll be right? Not on my watch.",
+] as const;
+
+export const DEADLINE_DAVE_SMOKO_LINES = [
+  'GET OFF TIKTOK, BAZZA! WE ARE POURING!',
+  'SMOKO IS AT 10AM, MATE! MOVE YOUR BOOTS!',
+  'PUT THE ICED COFFEE DOWN AND INSPECT THAT SLAB!',
+  'ARE YOU SERIOUSLY SCROLLING REELS ON MY PROGRAMME?!',
+] as const;
+
+export const DEADLINE_DAVE_BEER_LINES = [
+  "No drinking on the job, Bazza! It's not even 10am yet!",
+  "Put the tinnie down, mate! You're walking sideways!",
+  'ZERO ALCOHOL SITE, BAZZA! Wait until knock-off!',
+  "Is that a warm XXX?! No wonder you can't steer straight!",
 ] as const;
 
 export function pickRandomLine(lines: readonly string[]): string {
