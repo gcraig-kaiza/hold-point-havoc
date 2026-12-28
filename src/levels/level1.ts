@@ -92,14 +92,14 @@ export const LEVEL_1: LevelDefinition = {
       kind: 'missing_bolts',
       x: 180,
       y: 396,
-      comment: "That's an NCR if I've ever seen one.",
+      comment: "Missing bolts? That's a classic Bruce special.",
     },
     {
       id: 'l1-def-2',
       kind: 'dodgy_grout',
       x: 290,
       y: 212,
-      comment: 'Nice work, Bruce. Almost looks finished.',
+      comment: 'That grout looks like cold porridge, mate.',
     },
     {
       id: 'l1-def-3',
