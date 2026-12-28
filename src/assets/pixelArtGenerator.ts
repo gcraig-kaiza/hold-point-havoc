@@ -50,6 +50,7 @@ function drawBazzaPose(
   ox: number,
   oy: number,
   pose: BazzaPose,
+  includeMullet = true,
 ): void {
   ctx.save();
   // Shift +4px inside 52px frame so body stays centered while mullet has room to flap!
@@ -78,59 +79,61 @@ function drawBazzaPose(
   const { flow, tipLift, spread } = mulletSpec[pose];
 
   // 1. Flowing Brown Mullet (the hero!)
-  ctx.save();
-  ctx.translate(0, bob);
-  if (isClimb) {
-    const grad = ctx.createLinearGradient(12, 12, 32, 36);
-    grad.addColorStop(0, '#7c3f26');
-    grad.addColorStop(1, '#4a2318');
-    ctx.fillStyle = grad;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
-    roundRect(ctx, 10, 13 + tipLift * 0.5, 24, 24, 7);
-    ctx.fill();
-    ctx.stroke();
+  if (includeMullet) {
+    ctx.save();
+    ctx.translate(0, bob);
+    if (isClimb) {
+      const grad = ctx.createLinearGradient(12, 12, 32, 36);
+      grad.addColorStop(0, '#7c3f26');
+      grad.addColorStop(1, '#4a2318');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      roundRect(ctx, 10, 13 + tipLift * 0.5, 24, 24, 7);
+      ctx.fill();
+      ctx.stroke();
 
-    // Hair sheen
-    ctx.strokeStyle = '#a85f3e';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(14, 19 + tipLift * 0.5);
-    ctx.lineTo(30, 19 + tipLift * 0.5);
-    ctx.moveTo(13, 26 + tipLift * 0.5);
-    ctx.lineTo(31, 26 + tipLift * 0.5);
-    ctx.stroke();
-  } else {
-    const mx = 8 - flow;
-    const tailY = 31 + tipLift;
-    const mulletGrad = ctx.createLinearGradient(mx, 14, mx + 14, tailY);
-    mulletGrad.addColorStop(0, '#85462b');
-    mulletGrad.addColorStop(0.55, '#5c2d1e');
-    mulletGrad.addColorStop(1, '#3d1c13');
-    ctx.fillStyle = mulletGrad;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(16, 13);
-    ctx.quadraticCurveTo(mx + 2, 16 + tipLift * 0.4, mx - 2, 23 + tipLift * 0.7);
-    ctx.quadraticCurveTo(mx - 3, tailY + 2, mx + 3, tailY + spread);
-    ctx.quadraticCurveTo(mx + 7, tailY - 2, mx + 9, tailY - 4 + spread * 0.5);
-    ctx.quadraticCurveTo(13, 33, 17, 29);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+      // Hair sheen
+      ctx.strokeStyle = '#a85f3e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(14, 19 + tipLift * 0.5);
+      ctx.lineTo(30, 19 + tipLift * 0.5);
+      ctx.moveTo(13, 26 + tipLift * 0.5);
+      ctx.lineTo(31, 26 + tipLift * 0.5);
+      ctx.stroke();
+    } else {
+      const mx = 8 - flow;
+      const tailY = 31 + tipLift;
+      const mulletGrad = ctx.createLinearGradient(mx, 14, mx + 14, tailY);
+      mulletGrad.addColorStop(0, '#85462b');
+      mulletGrad.addColorStop(0.55, '#5c2d1e');
+      mulletGrad.addColorStop(1, '#3d1c13');
+      ctx.fillStyle = mulletGrad;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(16, 13);
+      ctx.quadraticCurveTo(mx + 2, 16 + tipLift * 0.4, mx - 2, 23 + tipLift * 0.7);
+      ctx.quadraticCurveTo(mx - 3, tailY + 2, mx + 3, tailY + spread);
+      ctx.quadraticCurveTo(mx + 7, tailY - 2, mx + 9, tailY - 4 + spread * 0.5);
+      ctx.quadraticCurveTo(13, 33, 17, 29);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
 
-    // Flapping mullet lock highlights
-    ctx.strokeStyle = '#b86b43';
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.moveTo(14, 19);
-    ctx.quadraticCurveTo(mx + 4, 21 + tipLift * 0.5, mx + 2, tailY - 1);
-    ctx.moveTo(14, 24);
-    ctx.quadraticCurveTo(mx + 6, 26 + tipLift * 0.5, mx + 6, tailY - 3);
-    ctx.stroke();
+      // Flapping mullet lock highlights
+      ctx.strokeStyle = '#b86b43';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(14, 19);
+      ctx.quadraticCurveTo(mx + 4, 21 + tipLift * 0.5, mx + 2, tailY - 1);
+      ctx.moveTo(14, 24);
+      ctx.quadraticCurveTo(mx + 6, 26 + tipLift * 0.5, mx + 6, tailY - 3);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   // 2. Legs & Steel-Capped Boots
   const drawBoot = (bx: number, by: number, mainCol: string, darkCol: string) => {
@@ -402,31 +405,36 @@ function drawBazzaPose(
 
 export function generateAllGameTextures(scene: Phaser.Scene): void {
   // Bazza 12-frame spritesheet (52x68 per frame)
-  if (!scene.textures.exists('bazza')) {
-    const fw = 52;
-    const fh = 68;
-    const poses: BazzaPose[] = [
-      'idle0',
-      'idle1',
-      'run0',
-      'run1',
-      'run2',
-      'run3',
-      'jump',
-      'fall',
-      'climb0',
-      'climb1',
-      'inspect',
-      'celebrate',
-    ];
-    const tex = scene.textures.createCanvas('bazza', fw * poses.length, fh);
-    if (tex) {
-      const ctx = tex.getContext();
-      ctx.imageSmoothingEnabled = true;
-      poses.forEach((pose, idx) => drawBazzaPose(ctx, idx * fw, 0, pose));
-      tex.refresh();
-      for (let i = 0; i < poses.length; i++) {
-        tex.add(i, 0, i * fw, 0, fw, fh);
+  const poses: BazzaPose[] = [
+    'idle0',
+    'idle1',
+    'run0',
+    'run1',
+    'run2',
+    'run3',
+    'jump',
+    'fall',
+    'climb0',
+    'climb1',
+    'inspect',
+    'celebrate',
+  ];
+  for (const [key, includeMullet] of [
+    ['bazza', true],
+    ['bazza-no-mullet', false],
+  ] as const) {
+    if (!scene.textures.exists(key)) {
+      const fw = 52;
+      const fh = 68;
+      const tex = scene.textures.createCanvas(key, fw * poses.length, fh);
+      if (tex) {
+        const ctx = tex.getContext();
+        ctx.imageSmoothingEnabled = true;
+        poses.forEach((pose, idx) => drawBazzaPose(ctx, idx * fw, 0, pose, includeMullet));
+        tex.refresh();
+        for (let i = 0; i < poses.length; i++) {
+          tex.add(i, 0, i * fw, 0, fw, fh);
+        }
       }
     }
   }
@@ -1018,14 +1026,16 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
   });
 
   // High-resolution Hero Bazza illustrations (180x260 native, zero blurry upscaling)
-  drawHeroBazza(scene, 'bazza-hero', false);
-  drawHeroBazza(scene, 'bazza-hero-celebrate', true);
+  drawHeroBazza(scene, 'bazza-hero', false, true);
+  drawHeroBazza(scene, 'bazza-hero-no-mullet', false, false);
+  drawHeroBazza(scene, 'bazza-hero-celebrate', true, true);
 }
 
 function drawHeroBazza(
   scene: Phaser.Scene,
   key: string,
   celebrating: boolean,
+  includeMullet = true,
 ): void {
   createSmoothTexture(scene, key, 180, 260, (ctx) => {
     ctx.lineJoin = 'round';
@@ -1038,33 +1048,35 @@ function drawHeroBazza(
     ctx.fill();
 
     // Flowing glorious mullet behind head & shoulders
-    const mulletGrad = ctx.createLinearGradient(30, 56, 75, 148);
-    mulletGrad.addColorStop(0, '#8c4a2b');
-    mulletGrad.addColorStop(0.5, '#5e2e1c');
-    mulletGrad.addColorStop(1, '#3b1a10');
-    ctx.fillStyle = mulletGrad;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(74, 54);
-    ctx.quadraticCurveTo(34, 66, 26, 114);
-    ctx.quadraticCurveTo(22, 138, 42, 146);
-    ctx.quadraticCurveTo(56, 140, 62, 128);
-    ctx.quadraticCurveTo(72, 138, 82, 130);
-    ctx.lineTo(86, 84);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    if (includeMullet) {
+      const mulletGrad = ctx.createLinearGradient(30, 56, 75, 148);
+      mulletGrad.addColorStop(0, '#8c4a2b');
+      mulletGrad.addColorStop(0.5, '#5e2e1c');
+      mulletGrad.addColorStop(1, '#3b1a10');
+      ctx.fillStyle = mulletGrad;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(74, 54);
+      ctx.quadraticCurveTo(34, 66, 26, 114);
+      ctx.quadraticCurveTo(22, 138, 42, 146);
+      ctx.quadraticCurveTo(56, 140, 62, 128);
+      ctx.quadraticCurveTo(72, 138, 82, 130);
+      ctx.lineTo(86, 84);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
 
-    // Mullet hair lock highlights
-    ctx.strokeStyle = '#b86b43';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(52, 74);
-    ctx.quadraticCurveTo(36, 98, 42, 128);
-    ctx.moveTo(64, 82);
-    ctx.quadraticCurveTo(52, 106, 58, 130);
-    ctx.stroke();
+      // Mullet hair lock highlights
+      ctx.strokeStyle = '#b86b43';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(52, 74);
+      ctx.quadraticCurveTo(36, 98, 42, 128);
+      ctx.moveTo(64, 82);
+      ctx.quadraticCurveTo(52, 106, 58, 130);
+      ctx.stroke();
+    }
 
     // Legs & Steel-capped work boots
     const drawBoot = (bx: number, by: number, flip = false) => {

@@ -151,6 +151,7 @@ export const LEVEL_3: LevelDefinition = {
   powerUps: [
     { id: 'l3-pu-shield', type: 'golden_clipboard', x: 720, y: 300 },
     { id: 'l3-pu-coffee', type: 'iced_coffee', x: 96, y: 300 },
+    { id: 'l3-pu-mega', type: 'mega_mullet', x: 545, y: 114 },
   ],
   npcs: [
     { role: 'deadline_dave', x: 904, y: 108 },

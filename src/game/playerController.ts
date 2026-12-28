@@ -16,7 +16,7 @@ export interface PlayerCallbacks {
 
 export class PlayerController {
   public readonly sprite: Phaser.Physics.Arcade.Sprite;
-  private readonly auraSprite: Phaser.GameObjects.Sprite;
+  private readonly mulletGraphics: Phaser.GameObjects.Graphics;
   private readonly scene: Phaser.Scene;
   private readonly ladders: readonly LadderDef[];
   private readonly callbacks: PlayerCallbacks;
@@ -61,10 +61,7 @@ export class PlayerController {
     );
     body.setMaxVelocity(380, PLAYER_MOVEMENT_CONFIG.maxFallSpeed);
 
-    this.auraSprite = scene.add
-      .sprite(spawnX, spawnY, 'mega-mullet-aura')
-      .setDepth(19)
-      .setVisible(false);
+    this.mulletGraphics = scene.add.graphics().setDepth(19).setVisible(false);
   }
 
   public get body(): Phaser.Physics.Arcade.Body {
@@ -105,10 +102,11 @@ export class PlayerController {
     jumpMultiplier: number,
     isInvincible: boolean,
     hasMegaMullet: boolean,
+    isMegaMulletMode = false,
   ): void {
     if (this.celebrateAnim) {
       this.sprite.setFrame(11);
-      this.syncAura(hasMegaMullet);
+      this.syncAura(hasMegaMullet, false, isMegaMulletMode);
       return;
     }
 
@@ -155,10 +153,17 @@ export class PlayerController {
       }
     }
 
+    let isGliding = false;
     if (this.isClimbing && this.activeLadder) {
       this.handleClimbing(input, jumpMultiplier);
     } else {
-      this.handlePlatformMovement(deltaMs, input, speedMultiplier, jumpMultiplier);
+      isGliding = this.handlePlatformMovement(
+        deltaMs,
+        input,
+        speedMultiplier,
+        jumpMultiplier,
+        hasMegaMullet,
+      );
     }
 
     if (isInvincible) {
@@ -168,7 +173,7 @@ export class PlayerController {
     }
 
     this.updateAnimation(deltaMs, input, onGround);
-    this.syncAura(hasMegaMullet);
+    this.syncAura(hasMegaMullet, isGliding, isMegaMulletMode);
     this.wasJumpHeld = input.jumpHeld;
   }
 
@@ -229,7 +234,8 @@ export class PlayerController {
     input: InputSnapshot,
     speedMultiplier: number,
     jumpMultiplier: number,
-  ): void {
+    hasMegaMullet: boolean,
+  ): boolean {
     const body = this.body;
     const onGround = body.blocked.down || body.touching.down;
     const dt = deltaMs / 1000;
@@ -268,10 +274,24 @@ export class PlayerController {
       body.setVelocityY(body.velocity.y * PLAYER_MOVEMENT_CONFIG.jumpCutMultiplier);
     }
 
+    // Mega Mullet acts as a glorious wind-catching glider when holding jump while falling
+    let isGliding = false;
+    if (
+      hasMegaMullet &&
+      !onGround &&
+      input.jumpHeld &&
+      body.velocity.y > PLAYER_MOVEMENT_CONFIG.mulletGlideMaxFallSpeed
+    ) {
+      body.setVelocityY(PLAYER_MOVEMENT_CONFIG.mulletGlideMaxFallSpeed);
+      isGliding = true;
+    }
+
     if (this.sprite.y < PLAY_TOP + 26) {
       this.sprite.y = PLAY_TOP + 26;
       if (body.velocity.y < 0) body.setVelocityY(0);
     }
+
+    return isGliding;
   }
 
   private findOverlappingLadder(): LadderDef | null {
@@ -332,14 +352,70 @@ export class PlayerController {
     }
   }
 
-  private syncAura(hasMegaMullet: boolean): void {
+  private syncAura(
+    hasMegaMullet: boolean,
+    isGliding = false,
+    isMegaMulletMode = false,
+  ): void {
+    const desiredTexture = hasMegaMullet ? 'bazza-no-mullet' : 'bazza';
+    if (this.sprite.texture.key !== desiredTexture) {
+      this.sprite.setTexture(desiredTexture, this.sprite.frame.name);
+    }
+
     if (!hasMegaMullet) {
-      this.auraSprite.setVisible(false);
+      this.mulletGraphics.setVisible(false);
       return;
     }
-    this.auraSprite.setVisible(true);
-    this.auraSprite.setFlipX(this.sprite.flipX);
-    const offsetX = this.sprite.flipX ? 14 : -14;
-    this.auraSprite.setPosition(this.sprite.x + offsetX, this.sprite.y + 4);
+
+    const body = this.body;
+    const speedRatio = Math.min(1, Math.abs(body.velocity.x) / PLAYER_MOVEMENT_CONFIG.moveSpeed);
+    const t = this.scene.time.now * (isMegaMulletMode ? 0.018 : 0.012);
+
+    // Draw dynamic flowing mullet locks behind Bazza's head
+    this.mulletGraphics.setVisible(true);
+    this.mulletGraphics.clear();
+
+    const dir = this.sprite.flipX ? 1 : -1;
+    const anchorX = this.sprite.x + (this.sprite.flipX ? 8 : -8);
+    const anchorY = this.sprite.y - 12;
+
+    const baseLen = isMegaMulletMode ? 36 : 22;
+    const runExtra = speedRatio * (isMegaMulletMode ? 24 : 10);
+    const glideExtra = isGliding ? (isMegaMulletMode ? 18 : 10) : 0;
+    const totalLen = baseLen + runExtra + glideExtra;
+
+    const flapAmp =
+      (isMegaMulletMode ? 5 : 2.5) +
+      speedRatio * (isMegaMulletMode ? 9 : 4) +
+      (isGliding ? (isMegaMulletMode ? 10 : 5) : 0);
+    const flapFreq = isMegaMulletMode ? 1.35 + speedRatio * 0.8 : 1.0;
+
+    const locks: Array<{ yOff: number; lenScale: number; thickness: number; color: number; phase: number }> = [
+      { yOff: -3, lenScale: 1.0, thickness: isMegaMulletMode ? 6 : 4.5, color: 0x78350f, phase: 0 },
+      { yOff: 1, lenScale: 0.92, thickness: isMegaMulletMode ? 5.5 : 4, color: 0x92400e, phase: 1.1 },
+      { yOff: 5, lenScale: 0.84, thickness: isMegaMulletMode ? 5 : 3.5, color: 0xb45309, phase: 2.2 },
+      { yOff: -1, lenScale: 0.72, thickness: isMegaMulletMode ? 3 : 2, color: 0xfbbf24, phase: 0.6 },
+    ];
+
+    for (const lock of locks) {
+      const len = totalLen * lock.lenScale;
+      const wave1 = Math.sin(t * flapFreq + lock.phase) * flapAmp * 0.65;
+      const wave2 = Math.sin(t * flapFreq * 1.3 - 1.2 + lock.phase) * flapAmp;
+      const liftY = isGliding ? -12 : speedRatio * -4 + 6;
+
+      const x0 = anchorX;
+      const y0 = anchorY + lock.yOff;
+      const x1 = anchorX + dir * (len * 0.45);
+      const y1 = y0 + liftY * 0.4 + wave1;
+      const x2 = anchorX + dir * len;
+      const y2 = y0 + liftY + wave2;
+
+      this.mulletGraphics.lineStyle(lock.thickness, lock.color, 0.95);
+      this.mulletGraphics.beginPath();
+      this.mulletGraphics.moveTo(x0, y0);
+      this.mulletGraphics.lineTo(x1, y1);
+      this.mulletGraphics.lineTo(x2, y2);
+      this.mulletGraphics.strokePath();
+    }
   }
 }

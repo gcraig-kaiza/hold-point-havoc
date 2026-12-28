@@ -100,6 +100,7 @@ export const LEVEL_1: LevelDefinition = {
   ],
   powerUps: [
     { id: 'l1-pu-coffee', type: 'iced_coffee', x: 590, y: 208 },
+    { id: 'l1-pu-mega', type: 'mega_mullet', x: 86, y: 116 },
   ],
   npcs: [
     { role: 'deadline_dave', x: 900, y: 108 },

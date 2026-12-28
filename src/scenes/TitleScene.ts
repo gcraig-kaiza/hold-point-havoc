@@ -6,6 +6,9 @@ import { CAMPAIGN_LEVELS } from '../levels/index.ts';
 
 export class TitleScene extends Phaser.Scene {
   private bazza!: Phaser.GameObjects.Sprite;
+  private heroMulletGraphics!: Phaser.GameObjects.Graphics;
+  private megaMulletBadge!: Phaser.GameObjects.Text;
+  private keyHistory: string[] = [];
   private sunburst!: Phaser.GameObjects.Graphics;
   private hazardStripe!: Phaser.GameObjects.TileSprite;
   private sparks: Array<{ sprite: Phaser.GameObjects.Image; speedY: number; driftX: number }> = [];
@@ -367,15 +370,38 @@ export class TitleScene extends Phaser.Scene {
 
     // Right showcase: High-res Hero Bazza standing on a steel beam + collectibles
     this.add.tileSprite(720, 366, 280, 18, 'plat-steel_beam');
-    this.bazza = this.add.sprite(720, 232, 'bazza-hero');
+    this.heroMulletGraphics = this.add.graphics().setVisible(gameContext.session.megaMulletMode);
+    this.bazza = this.add.sprite(
+      720,
+      232,
+      gameContext.session.megaMulletMode ? 'bazza-hero-no-mullet' : 'bazza-hero',
+    );
+    const mulletHitZone = this.add
+      .zone(676, 202, 84, 96)
+      .setInteractive({ useHandCursor: true });
+    mulletHitZone.on('pointerdown', () => {
+      this.toggleMegaMulletMode();
+    });
     this.tweens.add({
-      targets: this.bazza,
-      y: 222,
+      targets: [this.bazza, mulletHitZone],
+      y: '-=10',
       duration: 900,
       ease: 'Sine.easeInOut',
       yoyo: true,
       repeat: -1,
     });
+
+    this.megaMulletBadge = this.add
+      .text(720, 118, '★ MEGA MULLET MODE ON ★', {
+        fontFamily: 'monospace',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        backgroundColor: '#422006',
+        padding: { x: 10, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setVisible(gameContext.session.megaMulletMode);
     const clipboard = this.add.sprite(596, 338, 'item-clipboard');
     this.tweens.add({
       targets: clipboard,
@@ -450,27 +476,59 @@ export class TitleScene extends Phaser.Scene {
       this.scene.start('LevelIntroScene');
     });
 
-    // Hidden testing shortcut: press Ctrl + 1..4 to jump straight to a level
+    // Secret Mega Mullet Mode: type MULLET, enter Konami arrows, or click Hero Bazza
+    this.keyHistory = [];
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-      if (!event.ctrlKey) return;
-      const match = /^Digit([1-9])$/.exec(event.code);
-      if (!match) return;
-      const idx = Number.parseInt(match[1]!, 10) - 1;
-      if (idx >= 0 && idx < CAMPAIGN_LEVELS.length) {
-        event.preventDefault();
-        gameContext.sound.unlock();
-        gameContext.sound.playSfx('uiClick');
-        gameContext.session.startNewGame(false, gameContext.session.highScore);
-        gameContext.session.currentLevelIndex = idx;
-        this.scene.start('GameScene');
+      if (event.ctrlKey) {
+        const match = /^Digit([1-9])$/.exec(event.code);
+        if (!match) return;
+        const idx = Number.parseInt(match[1]!, 10) - 1;
+        if (idx >= 0 && idx < CAMPAIGN_LEVELS.length) {
+          event.preventDefault();
+          gameContext.sound.unlock();
+          gameContext.sound.playSfx('uiClick');
+          gameContext.session.startNewGame(false, gameContext.session.highScore);
+          gameContext.session.currentLevelIndex = idx;
+          this.scene.start('GameScene');
+        }
+        return;
+      }
+
+      const token = event.key.length === 1 ? event.key.toUpperCase() : event.code;
+      this.keyHistory.push(token);
+      if (this.keyHistory.length > 10) {
+        this.keyHistory.shift();
+      }
+      const tail6 = this.keyHistory.slice(-6).join('');
+      const tail8 = this.keyHistory.slice(-8).join(',');
+      if (
+        tail6 === 'MULLET' ||
+        tail8 === 'ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight'
+      ) {
+        this.keyHistory = [];
+        this.toggleMegaMulletMode();
       }
     });
   }
 
-  public update(_time: number, delta: number): void {
+  private toggleMegaMulletMode(): void {
+    const next = !gameContext.session.megaMulletMode;
+    gameContext.session.megaMulletMode = next;
+    gameContext.sound.unlock();
+    gameContext.sound.playSfx(next ? 'powerUp' : 'uiClick');
+    this.bazza.setTexture(next ? 'bazza-hero-no-mullet' : 'bazza-hero');
+    this.heroMulletGraphics.setVisible(next);
+    this.megaMulletBadge.setVisible(next);
+  }
+
+  public update(time: number, delta: number): void {
     const dt = delta / 1000;
     this.sunburst.rotation += dt * 0.22;
     this.hazardStripe.tilePositionX += dt * 36;
+
+    if (gameContext.session.megaMulletMode) {
+      this.drawHeroMegaMullet(time);
+    }
 
     for (const s of this.sparks) {
       s.sprite.y -= s.speedY * dt;
@@ -479,6 +537,41 @@ export class TitleScene extends Phaser.Scene {
         s.sprite.y = 436;
         s.sprite.x = Math.random() * GAME_WIDTH;
       }
+    }
+  }
+
+  private drawHeroMegaMullet(timeMs: number): void {
+    this.heroMulletGraphics.setVisible(true);
+    this.heroMulletGraphics.clear();
+
+    const t = timeMs * 0.008;
+    const anchorX = this.bazza.x - 32;
+    const anchorY = this.bazza.y - 44;
+
+    const locks = [
+      { yOff: -14, len: 108, thickness: 14, color: 0x3b1a10, phase: 0 },
+      { yOff: -4, len: 122, thickness: 16, color: 0x5e2e1c, phase: 0.7 },
+      { yOff: 8, len: 116, thickness: 15, color: 0x8c4a2b, phase: 1.4 },
+      { yOff: 20, len: 98, thickness: 12, color: 0x5e2e1c, phase: 2.1 },
+      { yOff: 2, len: 104, thickness: 5, color: 0xfbbf24, phase: 0.4 },
+    ];
+
+    for (const lock of locks) {
+      const wave1 = Math.sin(t + lock.phase) * 9;
+      const wave2 = Math.sin(t * 1.35 - 1.1 + lock.phase) * 16;
+      const x0 = anchorX;
+      const y0 = anchorY + lock.yOff;
+      const x1 = anchorX - lock.len * 0.48;
+      const y1 = y0 + 16 + wave1;
+      const x2 = anchorX - lock.len;
+      const y2 = y0 + 28 + wave2;
+
+      this.heroMulletGraphics.lineStyle(lock.thickness, lock.color, 0.96);
+      this.heroMulletGraphics.beginPath();
+      this.heroMulletGraphics.moveTo(x0, y0);
+      this.heroMulletGraphics.lineTo(x1, y1);
+      this.heroMulletGraphics.lineTo(x2, y2);
+      this.heroMulletGraphics.strokePath();
     }
   }
 

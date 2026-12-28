@@ -51,6 +51,7 @@ export class GameSession {
   public totalClipboardsCollected = 0;
   public arcadeModeUnlocked = false;
   public arcadeLoopActive = false;
+  public megaMulletMode = false;
 
   public timeRemainingMs = 0;
   public levelTimeLimitMs = 0;
@@ -256,6 +257,10 @@ export class GameSession {
       return { activated: false, lifeRestored: false, bannerText: '' };
     }
 
+    if (type === 'mega_mullet' && this.megaMulletMode) {
+      return { activated: false, lifeRestored: false, bannerText: '' };
+    }
+
     this.consumedPowerUpIds.add(id);
     const spec = POWER_UP_SPECS[type];
     let lifeRestored = false;
@@ -276,17 +281,28 @@ export class GameSession {
     return { activated: true, lifeRestored, bannerText: spec.bannerText };
   }
 
+  public hasMegaMullet(): boolean {
+    return this.megaMulletMode || this.activePowerUp?.type === 'mega_mullet';
+  }
+
   public getSpeedMultiplier(): number {
-    if (!this.activePowerUp) return 1;
-    return POWER_UP_SPECS[this.activePowerUp.type].speedMultiplier;
+    const powerUpMult = this.activePowerUp
+      ? POWER_UP_SPECS[this.activePowerUp.type].speedMultiplier
+      : 1;
+    if (!this.megaMulletMode) return powerUpMult;
+    return Math.max(powerUpMult, POWER_UP_SPECS.mega_mullet.speedMultiplier);
   }
 
   public getJumpMultiplier(): number {
-    if (!this.activePowerUp) return 1;
-    return POWER_UP_SPECS[this.activePowerUp.type].jumpMultiplier;
+    const powerUpMult = this.activePowerUp
+      ? POWER_UP_SPECS[this.activePowerUp.type].jumpMultiplier
+      : 1;
+    if (!this.megaMulletMode) return powerUpMult;
+    return Math.max(powerUpMult, POWER_UP_SPECS.mega_mullet.jumpMultiplier);
   }
 
   public hasHazardShield(): boolean {
+    if (this.megaMulletMode) return true;
     if (!this.activePowerUp) return false;
     return POWER_UP_SPECS[this.activePowerUp.type].grantsShield;
   }
@@ -326,6 +342,7 @@ export class GameSession {
     this.tookDamageThisLevel = true;
     this.comboCount = 0;
     this.comboRemainingMs = 0;
+    this.activePowerUp = null;
     this.lives = Math.max(0, this.lives - 1);
     this.invincibilityRemainingMs = this.lives > 0 ? this.livesConfig.respawnInvincibilityMs : 0;
 
@@ -345,6 +362,7 @@ export class GameSession {
     this.tookDamageThisLevel = true;
     this.comboCount = 0;
     this.comboRemainingMs = 0;
+    this.activePowerUp = null;
     this.lives = Math.max(0, this.lives - 1);
     this.activePowerUp = null;
     this.invincibilityRemainingMs = this.lives > 0 ? this.livesConfig.respawnInvincibilityMs : 0;

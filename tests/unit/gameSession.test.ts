@@ -78,14 +78,23 @@ describe('GameSession', () => {
     expect(blocked.damaged).toBe(false);
     expect(blocked.blockedByShield).toBe(true);
 
-    // Falling out of bounds still damages even with shield
+    // Falling out of bounds still damages even with shield and clears active power-up
     const fell = session.applyDamage(true);
     expect(fell.damaged).toBe(true);
     expect(fell.livesRemaining).toBe(2);
+    expect(session.hasMegaMullet()).toBe(false);
 
-    // Expire Mega Mullet
-    const expired = session.tick(9000);
+    // Mega Mullet lasts 5 seconds when not interrupted by death
+    const res2 = session.activatePowerUp('pu-2', 'mega_mullet');
+    expect(res2.activated).toBe(true);
+    const stillActive = session.tick(4500);
+    expect(stillActive.powerUpExpired).toBeNull();
+    expect(session.hasMegaMullet()).toBe(true);
+
+    // Expire Mega Mullet after 5s total
+    const expired = session.tick(600);
     expect(expired.powerUpExpired).toBe('mega_mullet');
+    expect(session.hasMegaMullet()).toBe(false);
     expect(session.hasHazardShield()).toBe(false);
   });
 
@@ -206,5 +215,26 @@ describe('GameSession', () => {
     session.applyDamage(false);
     expect(session.comboCount).toBe(0);
     expect(session.comboRemainingMs).toBe(0);
+  });
+
+  it('keeps Mega Mullet benefits active when megaMulletMode is enabled and ignores mega_mullet token', () => {
+    const session = new GameSession(0);
+    session.megaMulletMode = true;
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    expect(session.hasMegaMullet()).toBe(true);
+    expect(session.hasHazardShield()).toBe(true);
+    expect(session.getSpeedMultiplier()).toBe(1.2);
+    expect(session.getJumpMultiplier()).toBe(1.1);
+
+    // Collecting the mega_mullet token does nothing when megaMulletMode is already on
+    const res = session.activatePowerUp('l1-pu-mega', 'mega_mullet');
+    expect(res.activated).toBe(false);
+    expect(session.activePowerUp).toBeNull();
+
+    // Still active after 10+ seconds
+    session.tick(12000);
+    expect(session.hasMegaMullet()).toBe(true);
   });
 });

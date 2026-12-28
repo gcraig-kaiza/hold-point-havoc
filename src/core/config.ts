@@ -87,12 +87,12 @@ export const POWER_UP_SPECS = {
     bannerText: 'Golden Clipboard Shield!',
   },
   mega_mullet: {
-    durationMs: 8500,
+    durationMs: 5000,
     speedMultiplier: 1.2,
     jumpMultiplier: 1.1,
     grantsShield: true,
     restoresLife: 0,
-    bannerText: 'MEGA MULLET ACTIVATED!',
+    bannerText: 'MEGA MULLET MODE! (5s)',
   },
 } as const satisfies Record<string, PowerUpSpec>;
 
@@ -109,6 +109,7 @@ export const PLAYER_MOVEMENT_CONFIG = {
   coyoteTimeMs: 120,
   jumpBufferMs: 130,
   maxFallSpeed: 560,
+  mulletGlideMaxFallSpeed: 110,
   spriteWidth: 52,
   spriteHeight: 68,
   hitboxWidth: 22,
