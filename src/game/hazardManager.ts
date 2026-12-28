@@ -1,0 +1,231 @@
+import Phaser from 'phaser';
+import type { HazardDef } from '../core/types.ts';
+
+interface RuntimeHazard {
+  readonly def: HazardDef;
+  readonly sprite: Phaser.Physics.Arcade.Sprite;
+  readonly warningOverlay?: Phaser.GameObjects.Text;
+  readonly tetherLine?: Phaser.GameObjects.Line;
+  dir: 1 | -1;
+  phaseTimerMs: number;
+  state: 'idle' | 'warning' | 'active';
+  angleRad: number;
+}
+
+export class HazardManager {
+  public readonly group: Phaser.Physics.Arcade.Group;
+  private readonly scene: Phaser.Scene;
+  private readonly items: RuntimeHazard[] = [];
+  private speedMultiplier = 1;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+    this.group = scene.physics.add.group({
+      allowGravity: false,
+      immovable: true,
+    });
+  }
+
+  public spawnFromLevel(
+    defs: readonly HazardDef[],
+    speedMultiplier: number,
+    loopIndex: number,
+  ): void {
+    this.clear();
+    this.speedMultiplier = speedMultiplier;
+
+    for (const def of defs) {
+      if (def.minLoop !== undefined && loopIndex < def.minLoop) {
+        continue;
+      }
+
+      const texture = this.getTextureForHazard(def.type);
+      const sprite = this.group.create(def.x, def.y, texture) as Phaser.Physics.Arcade.Sprite;
+      sprite.setDepth(15);
+      const body = sprite.body as Phaser.Physics.Arcade.Body;
+      body.setAllowGravity(false);
+      body.setImmovable(true);
+
+      // Fair hitboxes matched to the larger ink-outlined sprites
+      if (def.type === 'rolling_pipe') {
+        body.setSize(32, 30).setOffset(7, 6);
+      } else if (def.type === 'wheelbarrow') {
+        body.setSize(42, 26).setOffset(6, 8);
+      } else if (def.type === 'falling_spanner') {
+        body.setSize(16, 28).setOffset(4, 3);
+      } else if (def.type === 'crane_load') {
+        body.setSize(46, 22).setOffset(4, 8);
+      } else if (def.type === 'concrete_drip') {
+        body.setSize(16, 24).setOffset(4, 3);
+      } else if (def.type === 'excavator') {
+        body.setSize(68, 48).setOffset(10, 14);
+      }
+
+      let warningOverlay: Phaser.GameObjects.Text | undefined;
+      let tetherLine: Phaser.GameObjects.Line | undefined;
+      let initialState: RuntimeHazard['state'] = 'active';
+
+      if (def.type === 'falling_spanner' || def.type === 'concrete_drip') {
+        initialState = 'idle';
+        sprite.setVisible(false);
+        body.enable = false;
+        warningOverlay = this.scene.add
+          .text(def.x, def.y - 6, '⚠', {
+            fontFamily: 'monospace',
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: def.type === 'falling_spanner' ? '#facc15' : '#e2e8f0',
+            backgroundColor: '#7f1d1d',
+            padding: { x: 4, y: 1 },
+          })
+          .setOrigin(0.5)
+          .setDepth(18)
+          .setVisible(false);
+      } else if (def.type === 'crane_load') {
+        tetherLine = this.scene.add
+          .line(0, 0, def.x, def.y, def.x, def.y + (def.swingRadius ?? 72), 0xffbd3e, 0.9)
+          .setOrigin(0, 0)
+          .setLineWidth(2.5)
+          .setDepth(14);
+      }
+
+      this.items.push({
+        def,
+        sprite,
+        warningOverlay,
+        tetherLine,
+        dir: def.direction ?? 1,
+        phaseTimerMs: Math.random() * 600,
+        state: initialState,
+        angleRad: 0,
+      });
+    }
+  }
+
+  public update(deltaMs: number): void {
+    const dt = deltaMs / 1000;
+    const mult = this.speedMultiplier;
+
+    for (const h of this.items) {
+      const { def, sprite } = h;
+      const body = sprite.body as Phaser.Physics.Arcade.Body;
+
+      switch (def.type) {
+        case 'rolling_pipe': {
+          const minX = def.minX ?? 40;
+          const maxX = def.maxX ?? 920;
+          sprite.x += h.dir * def.speed * mult * dt;
+          sprite.angle += h.dir * 260 * mult * dt;
+          if (sprite.x >= maxX) {
+            sprite.x = maxX;
+            h.dir = -1;
+          } else if (sprite.x <= minX) {
+            sprite.x = minX;
+            h.dir = 1;
+          }
+          break;
+        }
+
+        case 'wheelbarrow':
+        case 'excavator': {
+          const minX = def.minX ?? 60;
+          const maxX = def.maxX ?? 900;
+          sprite.x += h.dir * def.speed * mult * dt;
+          sprite.setFlipX(h.dir < 0);
+          if (sprite.x >= maxX) {
+            sprite.x = maxX;
+            h.dir = -1;
+          } else if (sprite.x <= minX) {
+            sprite.x = minX;
+            h.dir = 1;
+          }
+          break;
+        }
+
+        case 'falling_spanner':
+        case 'concrete_drip': {
+          const interval = (def.intervalMs ?? 3000) / Math.min(1.4, mult);
+          const warning = def.warningMs ?? 750;
+          const maxY = def.maxY ?? 504;
+
+          if (h.state === 'idle') {
+            h.phaseTimerMs += deltaMs;
+            if (h.phaseTimerMs >= interval - warning) {
+              h.state = 'warning';
+              h.phaseTimerMs = 0;
+              h.warningOverlay?.setPosition(def.x, def.y).setVisible(true);
+            }
+          } else if (h.state === 'warning') {
+            h.phaseTimerMs += deltaMs;
+            h.warningOverlay?.setAlpha(Math.floor(h.phaseTimerMs / 100) % 2 === 0 ? 1 : 0.35);
+            if (h.phaseTimerMs >= warning) {
+              h.state = 'active';
+              h.phaseTimerMs = 0;
+              h.warningOverlay?.setVisible(false);
+              sprite.setPosition(def.x, def.y);
+              sprite.setVisible(true);
+              body.enable = true;
+            }
+          } else {
+            sprite.y += def.speed * mult * dt;
+            if (def.type === 'falling_spanner') {
+              sprite.angle += 360 * dt;
+            }
+            if (sprite.y >= maxY) {
+              h.state = 'idle';
+              h.phaseTimerMs = 0;
+              sprite.setVisible(false);
+              body.enable = false;
+            }
+          }
+          break;
+        }
+
+        case 'crane_load': {
+          const radius = def.swingRadius ?? 72;
+          const maxAngle = Phaser.Math.DegToRad(def.swingAngleDeg ?? 55);
+          h.angleRad += def.speed * mult * dt;
+          const theta = Math.sin(h.angleRad) * maxAngle;
+          const lx = def.x + Math.sin(theta) * radius;
+          const ly = def.y + Math.cos(theta) * radius;
+          sprite.setPosition(lx, ly);
+          h.tetherLine?.setTo(def.x, def.y, lx, ly);
+          break;
+        }
+
+        default:
+          break;
+      }
+    }
+  }
+
+  public clear(): void {
+    for (const h of this.items) {
+      h.warningOverlay?.destroy();
+      h.tetherLine?.destroy();
+    }
+    this.items.length = 0;
+    if (this.group && (this.group as unknown as { children?: unknown }).children) {
+      this.group.clear(true, true);
+    }
+  }
+
+  private getTextureForHazard(type: HazardDef['type']): string {
+    switch (type) {
+      case 'rolling_pipe':
+        return 'hazard-pipe';
+      case 'wheelbarrow':
+        return 'hazard-wheelbarrow';
+      case 'falling_spanner':
+        return 'hazard-spanner';
+      case 'crane_load':
+        return 'hazard-crane-load';
+      case 'concrete_drip':
+        return 'hazard-concrete-drip';
+      case 'excavator':
+        return 'hazard-excavator';
+      case 'loose_scaffold':
+        return 'plat-unstable';
+    }
+  }
+}

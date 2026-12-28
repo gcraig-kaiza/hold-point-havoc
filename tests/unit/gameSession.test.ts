@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import { GameSession } from '../../src/core/gameSession.ts';
+import { CAMPAIGN_LEVELS } from '../../src/levels/index.ts';
+import { LEVEL_1 } from '../../src/levels/level1.ts';
+import { LEVEL_2 } from '../../src/levels/level2.ts';
+
+describe('GameSession', () => {
+  it('prevents duplicate collectible rewards and repeated defect inspections', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    const firstCollect = session.collectItem('l1-cb-1', 'clipboard');
+    const duplicateCollect = session.collectItem('l1-cb-1', 'clipboard');
+    expect(firstCollect.awarded).toBe(true);
+    expect(firstCollect.points).toBe(100);
+    expect(duplicateCollect.awarded).toBe(false);
+    expect(duplicateCollect.points).toBe(0);
+
+    const firstInspect = session.inspectDefect('l1-def-1');
+    const duplicateInspect = session.inspectDefect('l1-def-1');
+    expect(firstInspect.awarded).toBe(true);
+    expect(firstInspect.points).toBe(250);
+    expect(duplicateInspect.awarded).toBe(false);
+    expect(session.score).toBe(350);
+    expect(session.totalDefectsIdentified).toBe(1);
+  });
+
+  it('retains collected items and inspections after taking damage', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    session.collectItem('l1-cb-1', 'clipboard');
+    session.inspectDefect('l1-def-1');
+
+    const dmg = session.applyDamage(false);
+    expect(dmg.damaged).toBe(true);
+    expect(dmg.livesRemaining).toBe(2);
+    expect(session.hasCollected('l1-cb-1')).toBe(true);
+    expect(session.hasInspectedDefect('l1-def-1')).toBe(true);
+
+    // Cannot re-collect after losing a life
+    expect(session.collectItem('l1-cb-1', 'clipboard').awarded).toBe(false);
+    expect(session.inspectDefect('l1-def-1').awarded).toBe(false);
+  });
+
+  it('grants respawn invincibility and blocks damage until it expires', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    expect(session.applyDamage(false).damaged).toBe(true);
+    expect(session.isInvincible()).toBe(true);
+    expect(session.applyDamage(false).damaged).toBe(false);
+    expect(session.lives).toBe(2);
+
+    const tickResult = session.tick(2500);
+    expect(tickResult.invincibilityEnded).toBe(true);
+    expect(session.isInvincible()).toBe(false);
+    expect(session.applyDamage(false).damaged).toBe(true);
+    expect(session.lives).toBe(1);
+  });
+
+  it('activates power-ups, applies multipliers/shields, expires them, and still punishes out-of-bounds falls', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    const res = session.activatePowerUp('pu-1', 'mega_mullet');
+    expect(res.activated).toBe(true);
+    expect(session.hasHazardShield()).toBe(true);
+    expect(session.getSpeedMultiplier()).toBeGreaterThan(1);
+
+    // Normal hazard blocked by shield
+    const blocked = session.applyDamage(false);
+    expect(blocked.damaged).toBe(false);
+    expect(blocked.blockedByShield).toBe(true);
+
+    // Falling out of bounds still damages even with shield
+    const fell = session.applyDamage(true);
+    expect(fell.damaged).toBe(true);
+    expect(fell.livesRemaining).toBe(2);
+
+    // Expire Mega Mullet
+    const expired = session.tick(9000);
+    expect(expired.powerUpExpired).toBe('mega_mullet');
+    expect(session.hasHazardShield()).toBe(false);
+  });
+
+  it('restores a life with sausage roll up to maxLives', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    session.applyDamage(false);
+    expect(session.lives).toBe(2);
+    const heal = session.activatePowerUp('pu-sausage', 'sausage_roll');
+    expect(heal.lifeRestored).toBe(true);
+    expect(session.lives).toBe(3);
+
+    // Extra life thresholds award lives up to maxLives (5)
+    session.collectItem('bonus-1', 'hard_hat'); // 1000
+    for (let i = 0; i < 9; i++) {
+      session.collectItem(`hat-${i}`, 'hard_hat');
+    }
+    expect(session.lives).toBe(4);
+  });
+
+  it('enforces hold point requirements before allowing level completion', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_2); // requires 3 clipboards, 1 defect
+
+    expect(session.canReleaseHoldPoint().allowed).toBe(false);
+    expect(session.releaseHoldPoint()).toBeNull();
+
+    session.collectItem('l2-cb-1', 'clipboard');
+    session.collectItem('l2-cb-2', 'clipboard');
+    session.collectItem('l2-cb-3', 'clipboard');
+    expect(session.canReleaseHoldPoint().allowed).toBe(false);
+
+    session.inspectDefect('l2-def-1');
+    expect(session.canReleaseHoldPoint().allowed).toBe(true);
+
+    const summary = session.releaseHoldPoint();
+    expect(summary).not.toBeNull();
+    expect(summary?.newTotalScore).toBe(session.score);
+    expect(session.isLevelComplete).toBe(true);
+  });
+
+  it('pauses timer when paused or tab is hidden and handles timer expiration', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    const initialTime = session.timeRemainingMs;
+    session.pause();
+    session.tick(5000);
+    expect(session.timeRemainingMs).toBe(initialTime);
+
+    session.resume();
+    session.setTabHidden(true);
+    session.tick(5000);
+    expect(session.timeRemainingMs).toBe(initialTime);
+
+    session.setTabHidden(false);
+    const expired = session.tick(initialTime + 100);
+    expect(expired.timeExpired).toBe(true);
+
+    const afterExpire = session.handleTimeExpired();
+    expect(afterExpire.livesRemaining).toBe(2);
+    expect(session.timeRemainingMs).toBe(session.levelTimeLimitMs);
+  });
+
+  it('isolates state when restarting a game and advances into arcade loop after campaign', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+    session.collectItem('l1-cb-1', 'clipboard');
+    session.applyDamage(false);
+
+    // Advance through all 4 levels
+    for (let i = 0; i < CAMPAIGN_LEVELS.length; i++) {
+      const adv = session.advanceToNextLevel(CAMPAIGN_LEVELS.length);
+      if (i < CAMPAIGN_LEVELS.length - 1) {
+        expect(adv.completedCampaign).toBe(false);
+      } else {
+        expect(adv.completedCampaign).toBe(true);
+        expect(adv.loopCount).toBe(1);
+        expect(session.arcadeModeUnlocked).toBe(true);
+      }
+    }
+
+    // Restart completely resets state
+    session.startNewGame(false);
+    expect(session.score).toBe(0);
+    expect(session.lives).toBe(3);
+    expect(session.currentLevelIndex).toBe(0);
+    expect(session.loopCount).toBe(0);
+    expect(session.hasCollected('l1-cb-1')).toBe(false);
+  });
+});
