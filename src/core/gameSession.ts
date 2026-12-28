@@ -52,6 +52,7 @@ export class GameSession {
   public arcadeModeUnlocked = false;
   public arcadeLoopActive = false;
   public megaMulletMode = false;
+  public megaMulletFromLevelCheat = false;
 
   public timeRemainingMs = 0;
   public levelTimeLimitMs = 0;
@@ -111,6 +112,10 @@ export class GameSession {
     this.isTabHidden = false;
     this.isGameOver = false;
     this.isLevelComplete = false;
+    if (this.megaMulletFromLevelCheat) {
+      this.megaMulletMode = false;
+      this.megaMulletFromLevelCheat = false;
+    }
     this.activePowerUp = null;
     this.invincibilityRemainingMs = 0;
     this.comboCount = 0;
@@ -133,6 +138,10 @@ export class GameSession {
     this.isPaused = false;
     this.isLevelComplete = false;
     this.isGameOver = false;
+    if (this.megaMulletFromLevelCheat) {
+      this.megaMulletMode = false;
+      this.megaMulletFromLevelCheat = false;
+    }
     this.activePowerUp = null;
     this.invincibilityRemainingMs = 0;
     this.comboCount = 0;

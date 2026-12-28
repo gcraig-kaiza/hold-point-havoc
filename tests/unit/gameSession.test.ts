@@ -276,4 +276,34 @@ describe('GameSession', () => {
     expect(session.getSpeedMultiplier()).toBe(1);
     expect(session.getJumpMultiplier()).toBe(1);
   });
+
+  it('grants permanent Mega Mullet in megaMulletMode across new games', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    session.megaMulletMode = true;
+    expect(session.hasMegaMullet()).toBe(true);
+    expect(session.hasHazardShield()).toBe(true);
+    expect(session.activatePowerUp('l1-pu-mega', 'mega_mullet').activated).toBe(false);
+
+    session.startNewGame();
+    expect(session.megaMulletMode).toBe(true);
+    expect(session.hasMegaMullet()).toBe(true);
+  });
+
+  it('resets megaMulletMode on next level when enabled via in-level cheat', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    session.megaMulletMode = true;
+    session.megaMulletFromLevelCheat = true;
+    expect(session.hasMegaMullet()).toBe(true);
+
+    session.loadLevel(LEVEL_2);
+    expect(session.megaMulletMode).toBe(false);
+    expect(session.megaMulletFromLevelCheat).toBe(false);
+    expect(session.hasMegaMullet()).toBe(false);
+  });
 });

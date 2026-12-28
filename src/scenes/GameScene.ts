@@ -150,6 +150,7 @@ export class GameScene extends Phaser.Scene {
   private npcChatterTimerMs = 4500;
   private shazzaAuditTimerMs = 10000;
   private magpieDeflectCooldownMs = 0;
+  private cheatKeyHistory: string[] = [];
   private daveAngerTier: DaveAngerTier = 'strict';
   private daveAngerBadge: Phaser.GameObjects.Text | null = null;
   private daveAnimTimeMs = 0;
@@ -176,6 +177,7 @@ export class GameScene extends Phaser.Scene {
     this.npcChatterTimerMs = 4500;
     this.shazzaAuditTimerMs = 10000;
     this.magpieDeflectCooldownMs = 0;
+    this.cheatKeyHistory = [];
 
     const session = gameContext.session;
     this.level = getLevelByIndex(session.currentLevelIndex);
@@ -309,6 +311,7 @@ export class GameScene extends Phaser.Scene {
 
     // Hidden testing shortcut: Ctrl + 1..4 jumps directly to that level
     this.input.keyboard?.on('keydown', this.handleDebugLevelJump, this);
+    this.input.keyboard?.on('keydown', this.handleCheatCodeKey, this);
 
     gameContext.sound.setMusicTempoMultiplier(
       this.getEffectiveTempoMultiplier(DAVE_ANGER_STYLES.strict.tempoMultiplier),
@@ -1070,6 +1073,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private getEffectiveTempoMultiplier(baseTempo: number): number {
+    if (gameContext.session.megaMulletMode) {
+      return baseTempo * 1.5;
+    }
     return baseTempo * (gameContext.session.hasMegaMullet() ? 1.25 : 1);
   }
 
@@ -1211,9 +1217,45 @@ export class GameScene extends Phaser.Scene {
     this.scene.restart();
   }
 
+  private handleCheatCodeKey(event: KeyboardEvent): void {
+    if (event.ctrlKey || this.levelEnding || gameContext.session.isPaused) return;
+    const token = event.key.length === 1 ? event.key.toUpperCase() : event.code;
+    this.cheatKeyHistory.push(token);
+    if (this.cheatKeyHistory.length > 10) {
+      this.cheatKeyHistory.shift();
+    }
+    const tail6 = this.cheatKeyHistory.slice(-6).join('');
+    const tail8 = this.cheatKeyHistory.slice(-8).join(',');
+    if (
+      tail6 === 'MULLET' ||
+      tail8 === 'ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight'
+    ) {
+      this.cheatKeyHistory = [];
+      this.activateMegaMulletMode();
+    }
+  }
+
+  private activateMegaMulletMode(): void {
+    const session = gameContext.session;
+    if (!session.megaMulletMode) {
+      session.megaMulletMode = true;
+      session.megaMulletFromLevelCheat = true;
+    }
+    gameContext.sound.playSfx('powerUp');
+    gameContext.sound.setMusicTempoMultiplier(
+      this.getEffectiveTempoMultiplier(DAVE_ANGER_STYLES[this.daveAngerTier].tempoMultiplier),
+    );
+    this.showSpeechBubble(
+      'MEGA MULLET MODE! 1.5x tempo & hold JUMP to glide!',
+      '#422006',
+      '#fde047',
+    );
+  }
+
   private cleanup(): void {
     gameContext.sound.setMusicTempoMultiplier(1.0);
     this.input.keyboard?.off('keydown', this.handleDebugLevelJump, this);
+    this.input.keyboard?.off('keydown', this.handleCheatCodeKey, this);
     this.events.off('request-pause', this.triggerPause, this);
     this.events.off('crt-toggled', this.syncCrtVisibility, this);
     this.inputCtrl?.destroy();

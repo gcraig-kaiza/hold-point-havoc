@@ -8,7 +8,6 @@ export class TitleScene extends Phaser.Scene {
   private bazza!: Phaser.GameObjects.Sprite;
   private heroMulletGraphics!: Phaser.GameObjects.Graphics;
   private megaMulletBadge!: Phaser.GameObjects.Text;
-  private keyHistory: string[] = [];
   private sunburst!: Phaser.GameObjects.Graphics;
   private hazardStripe!: Phaser.GameObjects.TileSprite;
   private sparks: Array<{ sprite: Phaser.GameObjects.Image; speedY: number; driftX: number }> = [];
@@ -476,37 +475,19 @@ export class TitleScene extends Phaser.Scene {
       this.scene.start('LevelIntroScene');
     });
 
-    // Secret Mega Mullet Mode: type MULLET, enter Konami arrows, or click Hero Bazza
-    this.keyHistory = [];
+    // Hidden testing shortcut: press Ctrl + 1..4 to jump straight to a level
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-      if (event.ctrlKey) {
-        const match = /^Digit([1-9])$/.exec(event.code);
-        if (!match) return;
-        const idx = Number.parseInt(match[1]!, 10) - 1;
-        if (idx >= 0 && idx < CAMPAIGN_LEVELS.length) {
-          event.preventDefault();
-          gameContext.sound.unlock();
-          gameContext.sound.playSfx('uiClick');
-          gameContext.session.startNewGame(false, gameContext.session.highScore);
-          gameContext.session.currentLevelIndex = idx;
-          this.scene.start('GameScene');
-        }
-        return;
-      }
-
-      const token = event.key.length === 1 ? event.key.toUpperCase() : event.code;
-      this.keyHistory.push(token);
-      if (this.keyHistory.length > 10) {
-        this.keyHistory.shift();
-      }
-      const tail6 = this.keyHistory.slice(-6).join('');
-      const tail8 = this.keyHistory.slice(-8).join(',');
-      if (
-        tail6 === 'MULLET' ||
-        tail8 === 'ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight'
-      ) {
-        this.keyHistory = [];
-        this.toggleMegaMulletMode();
+      if (!event.ctrlKey) return;
+      const match = /^Digit([1-9])$/.exec(event.code);
+      if (!match) return;
+      const idx = Number.parseInt(match[1]!, 10) - 1;
+      if (idx >= 0 && idx < CAMPAIGN_LEVELS.length) {
+        event.preventDefault();
+        gameContext.sound.unlock();
+        gameContext.sound.playSfx('uiClick');
+        gameContext.session.startNewGame(false, gameContext.session.highScore);
+        gameContext.session.currentLevelIndex = idx;
+        this.scene.start('GameScene');
       }
     });
   }
