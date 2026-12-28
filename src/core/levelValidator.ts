@@ -15,6 +15,7 @@ const VALID_HAZARD_TYPES = new Set([
   'excavator',
   'loose_scaffold',
   'magpie',
+  'portaloo',
 ]);
 
 function inPlayableX(x: number): boolean {

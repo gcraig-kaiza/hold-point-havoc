@@ -98,6 +98,16 @@ export const LEVEL_2: LevelDefinition = {
       direction: -1,
       warningMs: 700,
     },
+    {
+      id: 'l2-loo-1',
+      type: 'portaloo',
+      x: 785,
+      y: 393,
+      speed: 1,
+      direction: -1,
+      intervalMs: 3600,
+      warningMs: 900,
+    },
   ],
   collectibles: [
     { id: 'l2-cb-1', type: 'clipboard', x: 130, y: 392 },

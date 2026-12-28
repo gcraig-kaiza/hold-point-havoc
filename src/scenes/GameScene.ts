@@ -1071,6 +1071,9 @@ export class GameScene extends Phaser.Scene {
         return 'Bazza lost a game of chicken with an excavator.';
       case 'hazard-magpie':
         return 'Swooping magpie enforced no-fly zone (no hard hat).';
+      case 'hazard-portaloo':
+      case 'hazard-poo':
+        return 'Direct hit from a rogue Port-a-Loo projectile.';
       default:
         return 'Site hazard breach during active concrete pour.';
     }

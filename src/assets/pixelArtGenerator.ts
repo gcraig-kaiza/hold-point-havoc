@@ -1008,6 +1008,76 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     ctx.fill();
   });
 
+  createSmoothTexture(scene, 'hazard-portaloo', 36, 48, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+
+    // Base & blue portable toilet cabin
+    ctx.fillStyle = '#0284c7';
+    roundRect(ctx, 4, 8, 28, 38, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // White roof cap & vent pipe
+    ctx.fillStyle = '#f8fafc';
+    roundRect(ctx, 2, 5, 32, 6, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    roundRect(ctx, 23, 1, 5, 5, 1);
+    ctx.fill();
+    ctx.stroke();
+
+    // Door panel
+    ctx.fillStyle = '#0369a1';
+    roundRect(ctx, 8, 13, 20, 30, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Red "OCCUPIED" sign & handle
+    ctx.fillStyle = '#ef4444';
+    roundRect(ctx, 12, 16, 12, 4, 1);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    roundRect(ctx, 23, 27, 3, 5, 1);
+    ctx.fill();
+  });
+
+  createSmoothTexture(scene, 'hazard-poo', 24, 24, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = '#78350f';
+
+    // Bottom swirl
+    roundRect(ctx, 3, 14, 18, 7, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Middle swirl
+    roundRect(ctx, 5.5, 9, 13, 6.5, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top peak
+    ctx.beginPath();
+    ctx.moveTo(8, 10);
+    ctx.quadraticCurveTo(11, 2, 14.5, 4.5);
+    ctx.quadraticCurveTo(16, 7, 16, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Highlight sheen
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(7, 17);
+    ctx.lineTo(14, 17);
+    ctx.stroke();
+  });
+
   // Collectibles
   createSmoothTexture(scene, 'item-clipboard', 34, 34, (ctx) => {
     ctx.strokeStyle = INK;

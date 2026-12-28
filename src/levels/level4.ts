@@ -98,6 +98,16 @@ export const LEVEL_4: LevelDefinition = {
       swingAngleDeg: 55,
       speed: 2.15,
     },
+    {
+      id: 'l4-loo-1',
+      type: 'portaloo',
+      x: 160,
+      y: 393,
+      speed: 1,
+      direction: 1,
+      intervalMs: 3400,
+      warningMs: 850,
+    },
   ],
   collectibles: [
     { id: 'l4-cb-1', type: 'clipboard', x: 140, y: 392 },

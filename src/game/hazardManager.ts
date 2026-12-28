@@ -4,6 +4,7 @@ import type { HazardDef } from '../core/types.ts';
 interface RuntimeHazard {
   readonly def: HazardDef;
   readonly sprite: Phaser.Physics.Arcade.Sprite;
+  readonly cabinSprite?: Phaser.GameObjects.Sprite;
   readonly warningOverlay?: Phaser.GameObjects.Text;
   readonly tetherLine?: Phaser.GameObjects.Line;
   dir: 1 | -1;
@@ -61,8 +62,11 @@ export class HazardManager {
         body.setSize(68, 48).setOffset(10, 14);
       } else if (def.type === 'magpie') {
         body.setSize(28, 18).setOffset(8, 7);
+      } else if (def.type === 'portaloo') {
+        body.setSize(16, 16).setOffset(4, 4);
       }
 
+      let cabinSprite: Phaser.GameObjects.Sprite | undefined;
       let warningOverlay: Phaser.GameObjects.Text | undefined;
       let tetherLine: Phaser.GameObjects.Line | undefined;
       let initialState: RuntimeHazard['state'] = 'active';
@@ -102,11 +106,32 @@ export class HazardManager {
           .setOrigin(0.5)
           .setDepth(18)
           .setVisible(false);
+      } else if (def.type === 'portaloo') {
+        initialState = 'idle';
+        sprite.setVisible(false);
+        body.enable = false;
+        cabinSprite = this.scene.add
+          .sprite(def.x, def.y, 'hazard-portaloo')
+          .setDepth(13)
+          .setFlipX((def.direction ?? 1) < 0);
+        warningOverlay = this.scene.add
+          .text(def.x, def.y - 34, '⚠', {
+            fontFamily: 'monospace',
+            fontSize: '14px',
+            fontStyle: 'bold',
+            color: '#fde047',
+            backgroundColor: '#0369a1',
+            padding: { x: 4, y: 1 },
+          })
+          .setOrigin(0.5)
+          .setDepth(18)
+          .setVisible(false);
       }
 
       this.items.push({
         def,
         sprite,
+        cabinSprite,
         warningOverlay,
         tetherLine,
         dir: def.direction ?? 1,
@@ -231,6 +256,59 @@ export class HazardManager {
           break;
         }
 
+        case 'portaloo': {
+          const interval = (def.intervalMs ?? 3600) / mult;
+          const warning = def.warningMs ?? 900;
+          const dir = def.direction ?? 1;
+          const pooSpeed = Math.max(240, def.speed * 220);
+          const cabin = h.cabinSprite;
+
+          if (h.state === 'idle') {
+            cabin?.setPosition(def.x, def.y).setAngle(0).clearTint();
+            sprite.setVisible(false);
+            body.enable = false;
+            h.phaseTimerMs += deltaMs;
+            if (h.phaseTimerMs >= interval - warning) {
+              h.state = 'warning';
+              h.phaseTimerMs = 0;
+              h.warningOverlay?.setText('⚠').setVisible(true);
+            }
+          } else if (h.state === 'warning') {
+            h.phaseTimerMs += deltaMs;
+            cabin?.setPosition(def.x + Math.sin(h.phaseTimerMs * 0.08) * 2.5, def.y);
+            cabin?.setAngle(Math.sin(h.phaseTimerMs * 0.06) * 4);
+            h.warningOverlay?.setAlpha(Math.floor(h.phaseTimerMs / 90) % 2 === 0 ? 1 : 0.35);
+            if (h.phaseTimerMs >= warning) {
+              h.state = 'active';
+              h.phaseTimerMs = 0;
+              cabin?.setPosition(def.x + dir * 4, def.y).setAngle(dir * 12);
+              sprite.setPosition(def.x + dir * 14, def.y - 2);
+              sprite.setAngle(0);
+              sprite.setVisible(true);
+              body.enable = true;
+              h.warningOverlay?.setText('INCOMING!').setAlpha(1).setVisible(true);
+            }
+          } else {
+            h.phaseTimerMs += deltaMs;
+            if (h.phaseTimerMs > 320) {
+              cabin?.setPosition(def.x, def.y).setAngle(0);
+              h.warningOverlay?.setVisible(false);
+            }
+            sprite.x += dir * pooSpeed * mult * dt;
+            sprite.y = def.y - 2 - Math.sin(Math.min(Math.PI, h.phaseTimerMs * 0.004)) * 22;
+            sprite.angle += dir * 440 * dt;
+            if (sprite.x < -30 || sprite.x > 990) {
+              h.state = 'idle';
+              h.phaseTimerMs = 0;
+              sprite.setVisible(false);
+              body.enable = false;
+              cabin?.setPosition(def.x, def.y).setAngle(0);
+              h.warningOverlay?.setVisible(false);
+            }
+          }
+          break;
+        }
+
         default:
           break;
       }
@@ -239,6 +317,7 @@ export class HazardManager {
 
   public clear(): void {
     for (const h of this.items) {
+      h.cabinSprite?.destroy();
       h.warningOverlay?.destroy();
       h.tetherLine?.destroy();
     }
@@ -266,6 +345,8 @@ export class HazardManager {
         return 'plat-unstable';
       case 'magpie':
         return 'hazard-magpie';
+      case 'portaloo':
+        return 'hazard-poo';
     }
   }
 }
