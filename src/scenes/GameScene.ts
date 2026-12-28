@@ -681,7 +681,9 @@ export class GameScene extends Phaser.Scene {
           pu.sprite.setVisible(false);
           pu.sparkles?.forEach((s) => s.setVisible(false));
           (pu.sprite.body as Phaser.Physics.Arcade.Body).enable = false;
-          gameContext.sound.playSfx('powerUp');
+          gameContext.sound.playSfx(
+            pu.def.type === 'bunnings_snag' ? 'snagSizzle' : 'powerUp',
+          );
           if (pu.def.type === 'mega_mullet') {
             gameContext.sound.setMusicTempoMultiplier(
               this.getEffectiveTempoMultiplier(

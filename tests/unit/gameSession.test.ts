@@ -251,4 +251,21 @@ describe('GameSession', () => {
     session.loadLevel(LEVEL_2);
     expect(session.hasHardHatInLevel).toBe(false);
   });
+
+  it('activates Bunnings Snag power-up for speed and jump boost', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    const res = session.activatePowerUp('l1-pu-snag', 'bunnings_snag');
+    expect(res.activated).toBe(true);
+    expect(session.getSpeedMultiplier()).toBeGreaterThan(1.2);
+    expect(session.getJumpMultiplier()).toBeGreaterThan(1.15);
+    expect(session.hasHazardShield()).toBe(false);
+
+    const expired = session.tick(7100);
+    expect(expired.powerUpExpired).toBe('bunnings_snag');
+    expect(session.getSpeedMultiplier()).toBe(1);
+    expect(session.getJumpMultiplier()).toBe(1);
+  });
 });

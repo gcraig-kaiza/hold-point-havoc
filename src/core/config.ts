@@ -94,6 +94,14 @@ export const POWER_UP_SPECS = {
     restoresLife: 0,
     bannerText: 'MEGA MULLET MODE! (5s)',
   },
+  bunnings_snag: {
+    durationMs: 7000,
+    speedMultiplier: 1.22,
+    jumpMultiplier: 1.18,
+    grantsShield: false,
+    restoresLife: 0,
+    bannerText: 'Bunnings Snag! Onion-powered boost!',
+  },
 } as const satisfies Record<string, PowerUpSpec>;
 
 export const PLAYER_MOVEMENT_CONFIG = {

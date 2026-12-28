@@ -1109,6 +1109,55 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     ctx.stroke();
   });
 
+  createSmoothTexture(scene, 'pu-bunnings_snag', 40, 36, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Folded white bread slice with golden crust
+    ctx.fillStyle = '#d97706';
+    roundRect(ctx, 4, 11, 32, 19, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fffbeb';
+    roundRect(ctx, 6, 13, 28, 15, 4.5);
+    ctx.fill();
+
+    // Sizzling snag diagonally in the bread
+    ctx.fillStyle = '#9a3412';
+    ctx.beginPath();
+    ctx.moveTo(7, 21);
+    ctx.quadraticCurveTo(20, 12, 33, 14);
+    ctx.quadraticCurveTo(35, 18, 32, 21);
+    ctx.quadraticCurveTo(19, 21, 9, 25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Grilled onions
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(13, 17);
+    ctx.quadraticCurveTo(17, 13, 21, 16);
+    ctx.moveTo(22, 15);
+    ctx.quadraticCurveTo(26, 12, 29, 15);
+    ctx.stroke();
+
+    // Tomato sauce squiggle
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(11, 20);
+    ctx.lineTo(16, 16);
+    ctx.lineTo(21, 19);
+    ctx.lineTo(26, 15);
+    ctx.lineTo(30, 18);
+    ctx.stroke();
+  });
+
   // Defects
   createSmoothTexture(scene, 'defect-open', 44, 42, (ctx) => {
     ctx.strokeStyle = INK;

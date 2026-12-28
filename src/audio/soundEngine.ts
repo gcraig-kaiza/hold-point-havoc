@@ -8,6 +8,7 @@ export type SoundEffect =
   | 'damage'
   | 'extraLife'
   | 'powerUp'
+  | 'snagSizzle'
   | 'timerWarning'
   | 'levelComplete'
   | 'gameOver'
@@ -155,6 +156,14 @@ export class SoundEngine {
       case 'powerUp':
         [392, 523.25, 659.25, 783.99, 1046.5].forEach((n, idx) =>
           this.playNoteAt(now + idx * 0.05, n, 0.09, 'sawtooth', vol * 0.65, this.masterGain!),
+        );
+        break;
+      case 'snagSizzle':
+        [0, 0.05, 0.1, 0.16, 0.22].forEach((offset) =>
+          this.playHiHatAt(now + offset, 0.045, vol * 0.65),
+        );
+        [523.25, 659.25, 783.99].forEach((n, idx) =>
+          this.playNoteAt(now + 0.04 + idx * 0.06, n, 0.09, 'triangle', vol * 0.85, this.masterGain!),
         );
         break;
       case 'timerWarning':
