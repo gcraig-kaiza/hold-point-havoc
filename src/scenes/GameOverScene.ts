@@ -243,7 +243,7 @@ export class GameOverScene extends Phaser.Scene {
       .rectangle(x, y, w, 44, color)
       .setStrokeStyle(2, 0xffbd3e)
       .setInteractive({ useHandCursor: true });
-    this.add
+    const txt = this.add
       .text(x, y, label, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '15px',
@@ -251,6 +251,14 @@ export class GameOverScene extends Phaser.Scene {
         color: '#fdf4db',
       })
       .setOrigin(0.5);
+    bg.on('pointerover', () => {
+      bg.setScale(1.03);
+      txt.setScale(1.03);
+    });
+    bg.on('pointerout', () => {
+      bg.setScale(1);
+      txt.setScale(1);
+    });
     bg.on('pointerdown', onClick);
   }
 }

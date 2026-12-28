@@ -105,6 +105,14 @@ export class PauseScene extends Phaser.Scene {
         color: '#fdf4db',
       })
       .setOrigin(0.5);
+    bg.on('pointerover', () => {
+      bg.setScale(1.03);
+      txt.setScale(1.03);
+    });
+    bg.on('pointerout', () => {
+      bg.setScale(1);
+      txt.setScale(1);
+    });
     bg.on('pointerdown', onClick);
     return txt;
   }

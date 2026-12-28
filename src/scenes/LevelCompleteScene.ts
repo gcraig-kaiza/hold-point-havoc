@@ -91,7 +91,7 @@ export class LevelCompleteScene extends Phaser.Scene {
       .rectangle(GAME_WIDTH / 2, 476, 280, 46, 0xf97316)
       .setStrokeStyle(2, 0xffbd3e)
       .setInteractive({ useHandCursor: true });
-    this.add
+    const nextBtnText = this.add
       .text(GAME_WIDTH / 2, 476, nextLabel, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '16px',
@@ -105,6 +105,14 @@ export class LevelCompleteScene extends Phaser.Scene {
       this.scene.start('LevelIntroScene');
     };
 
+    nextBtn.on('pointerover', () => {
+      nextBtn.setScale(1.03);
+      nextBtnText.setScale(1.03);
+    });
+    nextBtn.on('pointerout', () => {
+      nextBtn.setScale(1);
+      nextBtnText.setScale(1);
+    });
     nextBtn.on('pointerdown', proceed);
     this.input.keyboard?.once('keydown-SPACE', proceed);
     this.input.keyboard?.once('keydown-ENTER', proceed);
