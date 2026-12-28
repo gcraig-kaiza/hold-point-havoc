@@ -59,6 +59,8 @@ export class HazardManager {
         body.setSize(16, 24).setOffset(4, 3);
       } else if (def.type === 'excavator') {
         body.setSize(68, 48).setOffset(10, 14);
+      } else if (def.type === 'magpie') {
+        body.setSize(28, 18).setOffset(8, 7);
       }
 
       let warningOverlay: Phaser.GameObjects.Text | undefined;
@@ -87,6 +89,19 @@ export class HazardManager {
           .setOrigin(0, 0)
           .setLineWidth(2.5)
           .setDepth(14);
+      } else if (def.type === 'magpie') {
+        warningOverlay = this.scene.add
+          .text(def.x, def.y - 20, 'CARK!', {
+            fontFamily: 'monospace',
+            fontSize: '10px',
+            fontStyle: 'bold',
+            color: '#fde047',
+            backgroundColor: '#0f172a',
+            padding: { x: 3, y: 1 },
+          })
+          .setOrigin(0.5)
+          .setDepth(18)
+          .setVisible(false);
       }
 
       this.items.push({
@@ -193,6 +208,29 @@ export class HazardManager {
           break;
         }
 
+        case 'magpie': {
+          const minX = def.minX ?? 80;
+          const maxX = def.maxX ?? 880;
+          const swoopDepth = def.swingRadius ?? 36;
+          sprite.x += h.dir * def.speed * mult * dt;
+          if (sprite.x >= maxX) {
+            sprite.x = maxX;
+            h.dir = -1;
+          } else if (sprite.x <= minX) {
+            sprite.x = minX;
+            h.dir = 1;
+          }
+          h.angleRad += 2.6 * mult * dt;
+          const swoopPhase = Math.sin(h.angleRad);
+          sprite.y = def.y + Math.max(0, swoopPhase) * swoopDepth;
+          sprite.setFlipX(h.dir < 0);
+          sprite.setAngle(h.dir * Math.cos(h.angleRad) * 14);
+          h.warningOverlay
+            ?.setPosition(sprite.x, sprite.y - 22)
+            .setVisible(swoopPhase > 0.55);
+          break;
+        }
+
         default:
           break;
       }
@@ -226,6 +264,8 @@ export class HazardManager {
         return 'hazard-excavator';
       case 'loose_scaffold':
         return 'plat-unstable';
+      case 'magpie':
+        return 'hazard-magpie';
     }
   }
 }

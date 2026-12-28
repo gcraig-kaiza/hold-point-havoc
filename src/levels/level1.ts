@@ -65,6 +65,17 @@ export const LEVEL_1: LevelDefinition = {
       direction: 1,
       minLoop: 1,
     },
+    {
+      id: 'l1-magpie-1',
+      type: 'magpie',
+      x: 340,
+      y: 86,
+      minX: 130,
+      maxX: 780,
+      speed: 155,
+      direction: 1,
+      swingRadius: 34,
+    },
   ],
   collectibles: [
     { id: 'l1-cb-1', type: 'clipboard', x: 730, y: 392 },

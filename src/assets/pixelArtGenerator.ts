@@ -935,6 +935,79 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     ctx.stroke();
   });
 
+  createSmoothTexture(scene, 'hazard-magpie', 44, 32, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Swooping black wings
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(16, 16);
+    ctx.quadraticCurveTo(6, 3, 2, 10);
+    ctx.quadraticCurveTo(8, 16, 14, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(22, 14);
+    ctx.quadraticCurveTo(18, 2, 12, 4);
+    ctx.quadraticCurveTo(15, 11, 19, 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tail feathers
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(13, 18);
+    ctx.lineTo(3, 23);
+    ctx.lineTo(6, 26);
+    ctx.lineTo(15, 21);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Body & head
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.ellipse(23, 18, 10, 6.5, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(32, 14, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Iconic white magpie nape & wing bar
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(25, 13, 5.5, 2.6, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(20, 18, 5, 2.2, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sharp beak
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(36, 13);
+    ctx.lineTo(43, 15.5);
+    ctx.lineTo(36, 17);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Fierce red-orange eye
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(33.5, 13, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
   // Collectibles
   createSmoothTexture(scene, 'item-clipboard', 34, 34, (ctx) => {
     ctx.strokeStyle = INK;

@@ -107,6 +107,17 @@ export const LEVEL_3: LevelDefinition = {
       swingAngleDeg: 52,
       speed: 2.0,
     },
+    {
+      id: 'l3-magpie-1',
+      type: 'magpie',
+      x: 360,
+      y: 90,
+      minX: 150,
+      maxX: 760,
+      speed: 175,
+      direction: -1,
+      swingRadius: 40,
+    },
   ],
   collectibles: [
     { id: 'l3-cb-1', type: 'clipboard', x: 740, y: 478 },

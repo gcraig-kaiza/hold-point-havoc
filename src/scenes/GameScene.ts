@@ -149,6 +149,7 @@ export class GameScene extends Phaser.Scene {
   private speechTimerMs = 0;
   private npcChatterTimerMs = 4500;
   private shazzaAuditTimerMs = 10000;
+  private magpieDeflectCooldownMs = 0;
   private daveAngerTier: DaveAngerTier = 'strict';
   private daveAngerBadge: Phaser.GameObjects.Text | null = null;
   private daveAnimTimeMs = 0;
@@ -174,6 +175,7 @@ export class GameScene extends Phaser.Scene {
     this.daveLookTimerMs = 2200;
     this.npcChatterTimerMs = 4500;
     this.shazzaAuditTimerMs = 10000;
+    this.magpieDeflectCooldownMs = 0;
 
     const session = gameContext.session;
     this.level = getLevelByIndex(session.currentLevelIndex);
@@ -261,7 +263,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(
       this.playerCtrl.sprite,
       this.hazardMgr.group,
-      () => this.handleDamage(false),
+      (_player, hazardObj) =>
+        this.handleDamage(false, hazardObj as Phaser.Physics.Arcade.Sprite),
       undefined,
       this,
     );
@@ -363,6 +366,9 @@ export class GameScene extends Phaser.Scene {
     );
 
     this.hazardMgr.update(delta);
+    if (this.magpieDeflectCooldownMs > 0) {
+      this.magpieDeflectCooldownMs = Math.max(0, this.magpieDeflectCooldownMs - delta);
+    }
     this.checkCollectiblesAndPowerUps();
     this.updateContextualInteraction(input.interactJustPressed);
     this.updateHoldPointVisuals();
@@ -816,8 +822,35 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private handleDamage(fellOutOfBounds: boolean): void {
+  private handleDamage(
+    fellOutOfBounds: boolean,
+    hazardSprite?: Phaser.Physics.Arcade.Sprite,
+  ): void {
     if (this.levelEnding) return;
+
+    if (
+      !fellOutOfBounds &&
+      hazardSprite?.texture.key === 'hazard-magpie' &&
+      gameContext.session.hasHardHatInLevel
+    ) {
+      if (this.magpieDeflectCooldownMs <= 0) {
+        this.magpieDeflectCooldownMs = 900;
+        gameContext.sound.playSfx('uiClick');
+        this.spawnParticles(
+          this.playerCtrl.sprite.x,
+          this.playerCtrl.sprite.y - 24,
+          0xfacc15,
+          6,
+        );
+        this.showSpeechBubble(
+          'CARK! Hard hat deflected the swooping magpie!',
+          '#14532d',
+          '#bbf7d0',
+        );
+      }
+      return;
+    }
+
     const res = gameContext.session.applyDamage(fellOutOfBounds);
     if (!res.damaged) return;
 
@@ -941,7 +974,12 @@ export class GameScene extends Phaser.Scene {
 
   private updateShazzaAudit(deltaMs: number): void {
     const session = gameContext.session;
-    if (session.hasHardHatInLevel) return;
+    if (
+      session.hasHardHatInLevel ||
+      this.level.hazards.some((h) => h.type === 'magpie')
+    ) {
+      return;
+    }
 
     this.shazzaAuditTimerMs -= deltaMs;
     if (this.shazzaAuditTimerMs > 0) return;
