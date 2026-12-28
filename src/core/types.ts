@@ -28,7 +28,9 @@ export type PowerUpType =
   | 'steel_boots'
   | 'golden_clipboard'
   | 'mega_mullet'
-  | 'bunnings_snag';
+  | 'bunnings_snag'
+  | 'duct_tape'
+  | 'beer';
 
 export type DefectKind =
   | 'cracked_concrete'

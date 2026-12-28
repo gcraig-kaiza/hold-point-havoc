@@ -123,6 +123,7 @@ export const LEVEL_1: LevelDefinition = {
   powerUps: [
     { id: 'l1-pu-snag', type: 'bunnings_snag', x: 120, y: 392 },
     { id: 'l1-pu-coffee', type: 'iced_coffee', x: 590, y: 208 },
+    { id: 'l1-pu-beer', type: 'beer', x: 96, y: 208 },
     { id: 'l1-pu-mega', type: 'mega_mullet', x: 86, y: 116 },
   ],
   npcs: [

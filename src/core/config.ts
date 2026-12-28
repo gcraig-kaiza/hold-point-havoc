@@ -102,6 +102,22 @@ export const POWER_UP_SPECS = {
     restoresLife: 0,
     bannerText: 'Bunnings Snag! Onion-powered boost!',
   },
+  duct_tape: {
+    durationMs: 0,
+    speedMultiplier: 1,
+    jumpMultiplier: 1,
+    grantsShield: false,
+    restoresLife: 0,
+    bannerText: 'Bodgy Bruce: "She\'ll be right!" (Defect spawned!)',
+  },
+  beer: {
+    durationMs: 5000,
+    speedMultiplier: 1,
+    jumpMultiplier: 1,
+    grantsShield: false,
+    restoresLife: 0,
+    bannerText: 'Warm tinnie! Controls reversed for 5s!',
+  },
 } as const satisfies Record<string, PowerUpSpec>;
 
 export const PLAYER_MOVEMENT_CONFIG = {

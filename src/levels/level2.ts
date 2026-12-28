@@ -143,6 +143,7 @@ export const LEVEL_2: LevelDefinition = {
     },
   ],
   powerUps: [
+    { id: 'l2-pu-tape', type: 'duct_tape', x: 200, y: 392 },
     { id: 'l2-pu-boots', type: 'steel_boots', x: 670, y: 392 },
     { id: 'l2-pu-sausage', type: 'sausage_roll', x: 700, y: 208 },
     { id: 'l2-pu-mega', type: 'mega_mullet', x: 515, y: 116 },

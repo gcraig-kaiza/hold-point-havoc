@@ -11,6 +11,7 @@ import {
   CONCRETE_COL_LINES,
   DEADLINE_DAVE_LINES,
   DEADLINE_DAVE_SMOKO_LINES,
+  DEADLINE_DAVE_BEER_LINES,
   BODGY_BRUCE_LINES,
   SAFETY_SHAZZA_LINES,
   SAFETY_SHAZZA_AUDIT_LINES,
@@ -366,6 +367,7 @@ export class GameScene extends Phaser.Scene {
       session.hasMegaMullet(),
       session.hasMegaMullet(),
       session.hasHardHatInLevel,
+      session.activePowerUp?.type === 'beer',
     );
 
     this.hazardMgr.update(delta);
@@ -706,7 +708,11 @@ export class GameScene extends Phaser.Scene {
           pu.sparkles?.forEach((s) => s.setVisible(false));
           (pu.sprite.body as Phaser.Physics.Arcade.Body).enable = false;
           gameContext.sound.playSfx(
-            pu.def.type === 'bunnings_snag' ? 'snagSizzle' : 'powerUp',
+            pu.def.type === 'bunnings_snag'
+              ? 'snagSizzle'
+              : pu.def.type === 'duct_tape' || pu.def.type === 'beer'
+                ? 'timerWarning'
+                : 'powerUp',
           );
           if (pu.def.type === 'mega_mullet') {
             gameContext.sound.setMusicTempoMultiplier(
@@ -715,8 +721,21 @@ export class GameScene extends Phaser.Scene {
               ),
             );
           }
-          this.showSpeechBubble(res.bannerText);
-          this.spawnParticles(pu.sprite.x, pu.sprite.y, 0x38bdf8, 12);
+          if (pu.def.type === 'duct_tape') {
+            this.spawnDuctTapeDefect(pu.def.id);
+            this.showSpeechBubble(res.bannerText, '#7f1d1d', '#fde047');
+            this.spawnParticles(pu.sprite.x, pu.sprite.y, 0x94a3b8, 12);
+          } else if (pu.def.type === 'beer') {
+            this.showSpeechBubble(
+              `Deadline Dave: "${pickRandomLine(DEADLINE_DAVE_BEER_LINES)}" (Controls reversed!)`,
+              '#78350f',
+              '#fef3c7',
+            );
+            this.spawnParticles(pu.sprite.x, pu.sprite.y, 0xfde047, 12);
+          } else {
+            this.showSpeechBubble(res.bannerText);
+            this.spawnParticles(pu.sprite.x, pu.sprite.y, 0x38bdf8, 12);
+          }
         }
       }
     }
@@ -1092,6 +1111,71 @@ export class GameScene extends Phaser.Scene {
       default:
         return 'Site hazard breach during active concrete pour.';
     }
+  }
+
+  private spawnDuctTapeDefect(sourceId: string): void {
+    gameContext.session.addSpawnedDefect();
+    const px = this.playerCtrl.sprite.x;
+    const py = this.playerCtrl.sprite.y;
+    const candidates = this.level.platforms
+      .filter((p) => p.type !== 'unstable')
+      .map((p) => ({
+        x: Phaser.Math.Clamp(p.x + (p.x > px ? -40 : 40), 60, GAME_WIDTH - 60),
+        y: p.y - 30,
+      }))
+      .filter(
+        (pt) =>
+          Phaser.Math.Distance.Between(pt.x, pt.y, px, py) > 160 &&
+          Phaser.Math.Distance.Between(pt.x, pt.y, this.level.holdPoint.x, this.level.holdPoint.y) > 70,
+      );
+
+    candidates.sort(
+      (a, b) =>
+        Phaser.Math.Distance.Between(b.x, b.y, px, py) -
+        Phaser.Math.Distance.Between(a.x, a.y, px, py),
+    );
+    const chosen = candidates[0] ?? {
+      x: px > GAME_WIDTH / 2 ? 160 : GAME_WIDTH - 160,
+      y: 212,
+    };
+
+    const def: DefectDef = {
+      id: `${sourceId}-defect`,
+      kind: 'dodgy_grout',
+      x: chosen.x,
+      y: chosen.y,
+      comment: 'Bodgy Bruce duct-taped this together. Unbelievable.',
+    };
+    const sprite = this.add.sprite(chosen.x, chosen.y, 'defect-open').setDepth(12).setScale(0.3);
+    this.tweens.add({
+      targets: sprite,
+      scale: 1.08,
+      duration: 240,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        if (!sprite.scene) return;
+        this.tweens.add({
+          targets: sprite,
+          scale: 1.0,
+          duration: 500,
+          yoyo: true,
+          repeat: -1,
+        });
+      },
+    });
+    const alertRing = this.add
+      .circle(chosen.x, chosen.y, 12)
+      .setStrokeStyle(3, 0xef4444, 0.95)
+      .setDepth(54);
+    this.tweens.add({
+      targets: alertRing,
+      radius: 56,
+      alpha: 0,
+      duration: 520,
+      ease: 'Cubic.easeOut',
+      onComplete: () => alertRing.destroy(),
+    });
+    this.defects.push({ def, sprite });
   }
 
   private getEffectiveTempoMultiplier(baseTempo: number): number {

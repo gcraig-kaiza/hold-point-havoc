@@ -150,6 +150,7 @@ export const LEVEL_4: LevelDefinition = {
     },
   ],
   powerUps: [
+    { id: 'l4-pu-tape', type: 'duct_tape', x: 660, y: 208 },
     { id: 'l4-pu-mega', type: 'mega_mullet', x: 565, y: 114 },
     { id: 'l4-pu-sausage', type: 'sausage_roll', x: 110, y: 300 },
   ],

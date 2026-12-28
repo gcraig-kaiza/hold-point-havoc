@@ -150,7 +150,11 @@ export class PlayerController {
     hasMegaMullet: boolean,
     isMegaMulletMode = false,
     hasHardHat = true,
+    reverseControls = false,
   ): void {
+    const effectiveInput: InputSnapshot = reverseControls
+      ? { ...input, left: input.right, right: input.left }
+      : input;
     if (this.celebrateAnim) {
       this.sprite.setFrame(11);
       this.sprite.clearTint();
@@ -217,11 +221,11 @@ export class PlayerController {
 
     let isGliding = false;
     if (this.isClimbing && this.activeLadder) {
-      this.handleClimbing(input, jumpMultiplier);
+      this.handleClimbing(effectiveInput, jumpMultiplier);
     } else {
       isGliding = this.handlePlatformMovement(
         deltaMs,
-        input,
+        effectiveInput,
         speedMultiplier,
         jumpMultiplier,
         hasMegaMullet,
@@ -234,10 +238,10 @@ export class PlayerController {
       this.sprite.setAlpha(1);
     }
 
-    this.updateAnimation(deltaMs, input, onGround);
-    this.updateSmoko(deltaMs, input, onGround);
+    this.updateAnimation(deltaMs, effectiveInput, onGround);
+    this.updateSmoko(deltaMs, effectiveInput, onGround);
     this.syncAura(hasMegaMullet, isGliding, isMegaMulletMode, hasHardHat);
-    this.wasJumpHeld = input.jumpHeld;
+    this.wasJumpHeld = effectiveInput.jumpHeld;
   }
 
   private resetSmoko(): void {

@@ -78,6 +78,7 @@ export class GameSession {
   private currentLevel: LevelDefinition | null = null;
   private totalClipboardsInLevel = 0;
   private totalDefectsInLevel = 0;
+  private extraRequiredDefects = 0;
   private collectedIds = new Set<string>();
   private collectedClipboardIds = new Set<string>();
   private inspectedDefectIds = new Set<string>();
@@ -156,6 +157,7 @@ export class GameSession {
     this.consumedPowerUpIds.clear();
     this.totalClipboardsInLevel = level.collectibles.filter((c) => c.type === 'clipboard').length;
     this.totalDefectsInLevel = level.defects.length;
+    this.extraRequiredDefects = 0;
   }
 
   public getDifficulty(): DifficultySettings {
@@ -398,6 +400,11 @@ export class GameSession {
     };
   }
 
+  public addSpawnedDefect(): void {
+    this.totalDefectsInLevel += 1;
+    this.extraRequiredDefects += 1;
+  }
+
   public canReleaseHoldPoint(): HoldPointCheck {
     if (!this.currentLevel) {
       return { allowed: false, missingClipboards: 0, missingDefects: 0 };
@@ -408,7 +415,9 @@ export class GameSession {
     );
     const missingDefects = Math.max(
       0,
-      this.currentLevel.holdPoint.requiredDefects - this.inspectedDefectIds.size,
+      this.currentLevel.holdPoint.requiredDefects +
+        this.extraRequiredDefects -
+        this.inspectedDefectIds.size,
     );
     return {
       allowed: missingClipboards === 0 && missingDefects === 0,
@@ -487,6 +496,10 @@ export class GameSession {
 
   public getDefectsIdentifiedCount(): number {
     return this.inspectedDefectIds.size;
+  }
+
+  public getRequiredDefectsCount(): number {
+    return (this.currentLevel?.holdPoint.requiredDefects ?? 0) + this.extraRequiredDefects;
   }
 
   public getTotalDefectsInLevel(): number {

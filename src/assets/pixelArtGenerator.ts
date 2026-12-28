@@ -1364,6 +1364,83 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     ctx.stroke();
   });
 
+  createSmoothTexture(scene, 'pu-duct_tape', 36, 36, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Trailing sticky silver tape strip
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(22, 27);
+    ctx.lineTo(34, 24);
+    ctx.lineTo(32, 32);
+    ctx.lineTo(18, 31);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Outer silver duct tape roll
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(17, 17, 12.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Metallic sheen
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(17, 17, 9.5, Math.PI * 1.1, Math.PI * 1.65);
+    ctx.stroke();
+
+    // Inner cardboard core
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath();
+    ctx.arc(17, 17, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  createSmoothTexture(scene, 'pu-beer', 36, 36, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Mug handle
+    ctx.beginPath();
+    ctx.arc(26, 21, 5.5, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+
+    // Amber beer glass
+    ctx.fillStyle = '#f59e0b';
+    roundRect(ctx, 8, 11, 17, 21, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Classic red & gold XXX label
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(9, 16, 15, 11);
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'bold 7px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('XXX', 16.5, 22);
+
+    // Frothy white foam head
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(12, 10, 4.5, 0, Math.PI * 2);
+    ctx.arc(17, 9, 5, 0, Math.PI * 2);
+    ctx.arc(22, 10.5, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
   // Defects
   createSmoothTexture(scene, 'defect-open', 44, 42, (ctx) => {
     ctx.strokeStyle = INK;

@@ -306,4 +306,42 @@ describe('GameSession', () => {
     expect(session.megaMulletFromLevelCheat).toBe(false);
     expect(session.hasMegaMullet()).toBe(false);
   });
+
+  it('activates duct_tape trap without setting a timed power-up and increments required defects', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_2); // requires 3 clipboards, 1 defect
+
+    session.collectItem('l2-cb-1', 'clipboard');
+    session.collectItem('l2-cb-2', 'clipboard');
+    session.collectItem('l2-cb-3', 'clipboard');
+    session.inspectDefect('l2-def-1');
+    expect(session.canReleaseHoldPoint().allowed).toBe(true);
+
+    const res = session.activatePowerUp('l2-pu-tape', 'duct_tape');
+    expect(res.activated).toBe(true);
+    expect(session.activePowerUp).toBeNull();
+
+    session.addSpawnedDefect();
+    const check = session.canReleaseHoldPoint();
+    expect(check.allowed).toBe(false);
+    expect(check.missingDefects).toBe(1);
+
+    session.inspectDefect('l2-pu-tape-defect');
+    expect(session.canReleaseHoldPoint().allowed).toBe(true);
+  });
+
+  it('activates beer trap for 5 seconds and expires cleanly', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    const res = session.activatePowerUp('l1-pu-beer', 'beer');
+    expect(res.activated).toBe(true);
+    expect(session.activePowerUp?.type).toBe('beer');
+
+    const expired = session.tick(5100);
+    expect(expired.powerUpExpired).toBe('beer');
+    expect(session.activePowerUp).toBeNull();
+  });
 });
