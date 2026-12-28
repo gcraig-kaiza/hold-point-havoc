@@ -30,7 +30,7 @@ import { gameContext } from '../game/gameContext.ts';
 import { HazardManager } from '../game/hazardManager.ts';
 import { InputController } from '../game/inputController.ts';
 import { PlayerController } from '../game/playerController.ts';
-import { getLevelByIndex } from '../levels/index.ts';
+import { CAMPAIGN_LEVELS, getLevelByIndex } from '../levels/index.ts';
 
 interface RuntimeMovingPlatform {
   readonly def: MovingPlatformDef;
@@ -147,6 +147,7 @@ export class GameScene extends Phaser.Scene {
   private daveAngerTier: DaveAngerTier = 'strict';
   private daveAngerBadge: Phaser.GameObjects.Text | null = null;
   private daveAnimTimeMs = 0;
+  private daveLookTimerMs = 2200;
   private crtOverlay: Phaser.GameObjects.Graphics | null = null;
   private levelEnding = false;
 
@@ -165,6 +166,7 @@ export class GameScene extends Phaser.Scene {
     this.daveAngerTier = 'strict';
     this.daveAngerBadge = null;
     this.daveAnimTimeMs = 0;
+    this.daveLookTimerMs = 2200;
     this.npcChatterTimerMs = 4500;
 
     const session = gameContext.session;
@@ -286,6 +288,9 @@ export class GameScene extends Phaser.Scene {
     this.events.on('request-pause', this.triggerPause, this);
     this.events.on('crt-toggled', this.syncCrtVisibility, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+
+    // Hidden testing shortcut: Ctrl + 1..4 jumps directly to that level
+    this.input.keyboard?.on('keydown', this.handleDebugLevelJump, this);
 
     gameContext.sound.setMusicTempoMultiplier(DAVE_ANGER_STYLES.strict.tempoMultiplier);
     gameContext.sound.startMusic();
@@ -734,6 +739,12 @@ export class GameScene extends Phaser.Scene {
 
     dave.sprite.setTint(style.tint);
     this.daveAnimTimeMs += deltaMs;
+    this.daveLookTimerMs -= deltaMs;
+    if (this.daveLookTimerMs <= 0) {
+      dave.sprite.setFlipX(!dave.sprite.flipX);
+      const baseMs = tier === 'furious' ? 750 : tier === 'angry' ? 1100 : 1800;
+      this.daveLookTimerMs = baseMs + Math.random() * baseMs;
+    }
 
     let offsetX = 0;
     let offsetY = 0;
@@ -881,8 +892,23 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch('PauseScene');
   }
 
+  private handleDebugLevelJump(event: KeyboardEvent): void {
+    if (!event.ctrlKey || this.levelEnding || gameContext.session.isPaused) return;
+    const match = /^Digit([1-9])$/.exec(event.code);
+    if (!match) return;
+    const idx = Number.parseInt(match[1]!, 10) - 1;
+    if (idx < 0 || idx >= CAMPAIGN_LEVELS.length) return;
+
+    event.preventDefault();
+    gameContext.sound.playSfx('uiClick');
+    gameContext.session.currentLevelIndex = idx;
+    this.scene.stop('HudScene');
+    this.scene.restart();
+  }
+
   private cleanup(): void {
     gameContext.sound.setMusicTempoMultiplier(1.0);
+    this.input.keyboard?.off('keydown', this.handleDebugLevelJump, this);
     this.events.off('request-pause', this.triggerPause, this);
     this.events.off('crt-toggled', this.syncCrtVisibility, this);
     this.inputCtrl?.destroy();
