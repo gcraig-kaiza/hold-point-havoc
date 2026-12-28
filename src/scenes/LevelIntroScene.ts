@@ -62,10 +62,13 @@ export class LevelIntroScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    const bestTimeSec =
+      gameContext.saveData.stats.bestLevelTimeRemainingSec?.[level.id];
     const reqLines = [
       `• Quality Clipboards : ${level.holdPoint.requiredClipboards} required`,
       `• Defect Inspections : ${level.holdPoint.requiredDefects} required`,
       `• Time Limit         : ${Math.round(level.timeLimitSeconds * diff.timeLimitMultiplier)}s`,
+      ...(bestTimeSec !== undefined ? [`• Best Time Left     : ${bestTimeSec}s`] : []),
     ];
     this.add
       .text(270, 282, reqLines.join('\n'), {

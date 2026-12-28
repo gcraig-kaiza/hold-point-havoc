@@ -140,6 +140,7 @@ export class GameScene extends Phaser.Scene {
 
   private holdPointSprite!: Phaser.GameObjects.Sprite;
   private holdPointLabel!: Phaser.GameObjects.Text;
+  private holdPointReadyBeacon!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
   private speechBubble!: Phaser.GameObjects.Text;
   private speechTimerMs = 0;
@@ -454,6 +455,19 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(13);
+
+    this.holdPointReadyBeacon = this.add
+      .text(GAME_WIDTH / 2, PLAY_TOP + 48, '', {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#22c55e',
+        backgroundColor: '#0f172a',
+        padding: { x: 8, y: 3 },
+      })
+      .setOrigin(0.5)
+      .setDepth(68)
+      .setVisible(false);
   }
 
   private buildNpcs(): void {
@@ -570,7 +584,16 @@ export class GameScene extends Phaser.Scene {
           item.sprite.setVisible(false);
           (item.sprite.body as Phaser.Physics.Arcade.Body).enable = false;
           gameContext.sound.playSfx('collect');
-          this.spawnFloatingText(item.sprite.x, item.sprite.y - 10, `+${res.points}`, '#facc15');
+          const comboTag =
+            res.comboCount > 1
+              ? ` x${(1 + (res.comboCount - 1) * 0.25).toFixed(2).replace(/\.00$/, '')}`
+              : '';
+          this.spawnFloatingText(
+            item.sprite.x,
+            item.sprite.y - 10,
+            `+${res.points}${comboTag}`,
+            res.comboCount > 1 ? '#38bdf8' : '#facc15',
+          );
           this.spawnParticles(item.sprite.x, item.sprite.y, 0xfacc15, 8);
           if (res.extraLifeAwarded) {
             gameContext.sound.playSfx('extraLife');
@@ -620,11 +643,15 @@ export class GameScene extends Phaser.Scene {
           nearbyDefect.sprite.setTexture('defect-fixed');
           this.playerCtrl.triggerInspectPose();
           gameContext.sound.playSfx('inspect');
+          const comboTag =
+            res.comboCount > 1
+              ? ` x${(1 + (res.comboCount - 1) * 0.25).toFixed(2).replace(/\.00$/, '')}`
+              : '';
           this.spawnFloatingText(
             nearbyDefect.sprite.x,
             nearbyDefect.sprite.y - 12,
-            `+${res.points}`,
-            '#22c55e',
+            `+${res.points}${comboTag}`,
+            res.comboCount > 1 ? '#38bdf8' : '#22c55e',
           );
           this.spawnParticles(nearbyDefect.sprite.x, nearbyDefect.sprite.y, 0x22c55e, 10);
           this.showSpeechBubble(`Bazza: "${nearbyDefect.def.comment}"`);
@@ -671,9 +698,25 @@ export class GameScene extends Phaser.Scene {
     if (check.allowed) {
       this.holdPointSprite.setTexture('hold-point-ready');
       this.holdPointLabel.setText('HOLD POINT READY!').setColor('#86efac');
+      const hp = this.level.holdPoint;
+      const dx = hp.x - this.playerCtrl.sprite.x;
+      const dy = hp.y - this.playerCtrl.sprite.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 64) {
+        const horiz = dx > 30 ? '→' : dx < -30 ? '←' : '';
+        const vert = dy < -30 ? '↑' : dy > 30 ? '↓' : '';
+        const arrow = `${vert}${horiz}` || '↑';
+        this.holdPointReadyBeacon
+          .setText(`HOLD POINT UNLOCKED ${arrow}`)
+          .setAlpha(Math.floor(this.time.now / 260) % 2 === 0 ? 1 : 0.65)
+          .setVisible(true);
+      } else {
+        this.holdPointReadyBeacon.setVisible(false);
+      }
     } else {
       this.holdPointSprite.setTexture('hold-point-locked');
       this.holdPointLabel.setText('HOLD POINT LOCKED').setColor('#fca5a5');
+      this.holdPointReadyBeacon.setVisible(false);
     }
   }
 
@@ -756,23 +799,29 @@ export class GameScene extends Phaser.Scene {
 
     dave.sprite.setTint(style.tint);
     this.daveAnimTimeMs += deltaMs;
-    this.daveLookTimerMs -= deltaMs;
-    if (this.daveLookTimerMs <= 0) {
-      dave.sprite.setFlipX(!dave.sprite.flipX);
-      const baseMs = tier === 'furious' ? 750 : tier === 'angry' ? 1100 : 1800;
-      this.daveLookTimerMs = baseMs + Math.random() * baseMs;
-    }
 
     let offsetX = 0;
     let offsetY = 0;
     if (tier === 'impatient') {
       offsetY = Math.sin(this.daveAnimTimeMs / 180) > 0.7 ? -1.5 : 0;
     } else if (tier === 'angry') {
-      offsetX = Math.sin(this.daveAnimTimeMs / 55) * 1.2;
+      const pacePhase = this.daveAnimTimeMs / 380;
+      offsetX = Math.sin(pacePhase) * 12;
       offsetY = -Math.abs(Math.sin(this.daveAnimTimeMs / 140)) * 2.5;
+      dave.sprite.setFlipX(Math.cos(pacePhase) < 0);
     } else if (tier === 'furious') {
-      offsetX = Math.sin(this.daveAnimTimeMs / 35) * 2.2;
+      const pacePhase = this.daveAnimTimeMs / 220;
+      offsetX = Math.sin(pacePhase) * 20;
       offsetY = -Math.abs(Math.sin(this.daveAnimTimeMs / 95)) * 4;
+      dave.sprite.setFlipX(Math.cos(pacePhase) < 0);
+    }
+
+    if (tier === 'strict' || tier === 'impatient') {
+      this.daveLookTimerMs -= deltaMs;
+      if (this.daveLookTimerMs <= 0) {
+        dave.sprite.setFlipX(!dave.sprite.flipX);
+        this.daveLookTimerMs = 1800 + Math.random() * 1800;
+      }
     }
 
     dave.sprite.setPosition(dave.placement.x + offsetX, dave.placement.y + offsetY);
@@ -792,10 +841,24 @@ export class GameScene extends Phaser.Scene {
       this.daveAngerTier = tier;
       gameContext.sound.setMusicTempoMultiplier(style.tempoMultiplier);
       this.showDaveLine(tier);
+      this.spawnDaveShockwave(dave.sprite.x, dave.sprite.y - 10, tier);
       this.npcChatterTimerMs = style.chatterMs;
       return true;
     }
     return false;
+  }
+
+  private spawnDaveShockwave(x: number, y: number, tier: DaveAngerTier): void {
+    const color = tier === 'furious' ? 0xef4444 : tier === 'angry' ? 0xf87171 : 0xfb923c;
+    const ring = this.add.circle(x, y, 10).setStrokeStyle(2.5, color, 0.9).setDepth(54);
+    this.tweens.add({
+      targets: ring,
+      scale: 4.2,
+      alpha: 0,
+      duration: 480,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
   }
 
   private showDaveLine(tier: DaveAngerTier): void {

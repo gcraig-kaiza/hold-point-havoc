@@ -61,11 +61,14 @@ export class GameSession {
 
   public activePowerUp: ActivePowerUpState | null = null;
   public invincibilityRemainingMs = 0;
+  public comboCount = 0;
+  public comboRemainingMs = 0;
   public tookDamageThisLevel = false;
   public levelScoreEarned = 0;
 
   private readonly scoring: ScoringConfig;
   private readonly livesConfig: LivesConfig;
+  private readonly comboWindowMs = 4500;
   private nextExtraLifeIndex = 0;
 
   private currentLevel: LevelDefinition | null = null;
@@ -107,6 +110,8 @@ export class GameSession {
     this.isLevelComplete = false;
     this.activePowerUp = null;
     this.invincibilityRemainingMs = 0;
+    this.comboCount = 0;
+    this.comboRemainingMs = 0;
     this.tookDamageThisLevel = false;
     this.levelScoreEarned = 0;
     this.collectedIds.clear();
@@ -125,6 +130,8 @@ export class GameSession {
     this.isGameOver = false;
     this.activePowerUp = null;
     this.invincibilityRemainingMs = 0;
+    this.comboCount = 0;
+    this.comboRemainingMs = 0;
     this.tookDamageThisLevel = false;
     this.levelScoreEarned = 0;
     this.collectedIds.clear();
@@ -177,6 +184,13 @@ export class GameSession {
       }
     }
 
+    if (this.comboRemainingMs > 0) {
+      this.comboRemainingMs = Math.max(0, this.comboRemainingMs - deltaMs);
+      if (this.comboRemainingMs === 0) {
+        this.comboCount = 0;
+      }
+    }
+
     this.timeRemainingMs = Math.max(0, this.timeRemainingMs - deltaMs);
     const timeExpired = this.timeRemainingMs === 0;
 
@@ -195,9 +209,12 @@ export class GameSession {
     return this.consumedPowerUpIds.has(id);
   }
 
-  public collectItem(id: string, type: CollectibleType): { awarded: boolean; points: number; extraLifeAwarded: boolean } {
+  public collectItem(
+    id: string,
+    type: CollectibleType,
+  ): { awarded: boolean; points: number; extraLifeAwarded: boolean; comboCount: number } {
     if (this.collectedIds.has(id) || this.isGameOver || this.isLevelComplete) {
-      return { awarded: false, points: 0, extraLifeAwarded: false };
+      return { awarded: false, points: 0, extraLifeAwarded: false, comboCount: 0 };
     }
 
     this.collectedIds.add(id);
@@ -206,21 +223,29 @@ export class GameSession {
       this.totalClipboardsCollected += 1;
     }
 
-    const points = getCollectiblePoints(type, this.scoring);
+    this.comboCount = this.comboRemainingMs > 0 ? Math.min(5, this.comboCount + 1) : 1;
+    this.comboRemainingMs = this.comboWindowMs;
+    const multiplier = 1 + (this.comboCount - 1) * 0.25;
+    const points = Math.round(getCollectiblePoints(type, this.scoring) * multiplier);
     const extraLifeAwarded = this.addScore(points);
-    return { awarded: true, points, extraLifeAwarded };
+    return { awarded: true, points, extraLifeAwarded, comboCount: this.comboCount };
   }
 
-  public inspectDefect(id: string): { awarded: boolean; points: number; extraLifeAwarded: boolean } {
+  public inspectDefect(
+    id: string,
+  ): { awarded: boolean; points: number; extraLifeAwarded: boolean; comboCount: number } {
     if (this.inspectedDefectIds.has(id) || this.isGameOver || this.isLevelComplete) {
-      return { awarded: false, points: 0, extraLifeAwarded: false };
+      return { awarded: false, points: 0, extraLifeAwarded: false, comboCount: 0 };
     }
 
     this.inspectedDefectIds.add(id);
     this.totalDefectsIdentified += 1;
-    const points = this.scoring.defect;
+    this.comboCount = this.comboRemainingMs > 0 ? Math.min(5, this.comboCount + 1) : 1;
+    this.comboRemainingMs = this.comboWindowMs;
+    const multiplier = 1 + (this.comboCount - 1) * 0.25;
+    const points = Math.round(this.scoring.defect * multiplier);
     const extraLifeAwarded = this.addScore(points);
-    return { awarded: true, points, extraLifeAwarded };
+    return { awarded: true, points, extraLifeAwarded, comboCount: this.comboCount };
   }
 
   public activatePowerUp(
@@ -299,6 +324,8 @@ export class GameSession {
     }
 
     this.tookDamageThisLevel = true;
+    this.comboCount = 0;
+    this.comboRemainingMs = 0;
     this.lives = Math.max(0, this.lives - 1);
     this.invincibilityRemainingMs = this.lives > 0 ? this.livesConfig.respawnInvincibilityMs : 0;
 
@@ -316,6 +343,8 @@ export class GameSession {
 
   public handleTimeExpired(): DamageResult {
     this.tookDamageThisLevel = true;
+    this.comboCount = 0;
+    this.comboRemainingMs = 0;
     this.lives = Math.max(0, this.lives - 1);
     this.activePowerUp = null;
     this.invincibilityRemainingMs = this.lives > 0 ? this.livesConfig.respawnInvincibilityMs : 0;

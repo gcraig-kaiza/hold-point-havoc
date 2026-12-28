@@ -3,7 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../core/config.ts';
 import { formatScore } from '../core/scoring.ts';
 import type { LevelCompletionSummary } from '../core/types.ts';
 import { gameContext } from '../game/gameContext.ts';
-import { CAMPAIGN_LEVELS } from '../levels/index.ts';
+import { CAMPAIGN_LEVELS, getLevelByIndex } from '../levels/index.ts';
 
 export class LevelCompleteScene extends Phaser.Scene {
   constructor() {
@@ -70,7 +70,22 @@ export class LevelCompleteScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    const currentLevel = getLevelByIndex(gameContext.session.currentLevelIndex);
+    const isNewBestTime = gameContext.recordLevelBestTime(
+      currentLevel.id,
+      summary.timeRemainingSeconds,
+    );
     const adv = gameContext.session.advanceToNextLevel(CAMPAIGN_LEVELS.length);
+    if (isNewBestTime) {
+      this.add
+        .text(600, 128, '★ NEW PERSONAL BEST TIME! ★', {
+          fontFamily: 'monospace',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#38bdf8',
+        })
+        .setOrigin(0.5);
+    }
     if (adv.completedCampaign) {
       gameContext.recordRunStats(CAMPAIGN_LEVELS.length);
       this.add

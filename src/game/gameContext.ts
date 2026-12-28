@@ -58,9 +58,31 @@ export class GameContext {
         ),
         arcadeUnlocked:
           this.saveData.stats.arcadeUnlocked || this.session.arcadeModeUnlocked,
+        bestLevelTimeRemainingSec: this.saveData.stats.bestLevelTimeRemainingSec ?? {},
       },
     };
     this.save();
+  }
+
+  public recordLevelBestTime(levelId: string, timeRemainingSeconds: number): boolean {
+    const existing = this.saveData.stats.bestLevelTimeRemainingSec ?? {};
+    const prev = existing[levelId];
+    const clean = Math.max(0, Math.floor(timeRemainingSeconds));
+    if (prev !== undefined && clean <= prev) {
+      return false;
+    }
+    this.saveData = {
+      ...this.saveData,
+      stats: {
+        ...this.saveData.stats,
+        bestLevelTimeRemainingSec: {
+          ...existing,
+          [levelId]: clean,
+        },
+      },
+    };
+    this.save();
+    return true;
   }
 
   public submitHighScore(initials: string, score: number, highestLevel: number): void {

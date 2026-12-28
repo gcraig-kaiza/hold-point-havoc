@@ -17,6 +17,7 @@ describe('GameSession', () => {
     expect(duplicateCollect.awarded).toBe(false);
     expect(duplicateCollect.points).toBe(0);
 
+    session.tick(5000);
     const firstInspect = session.inspectDefect('l1-def-1');
     const duplicateInspect = session.inspectDefect('l1-def-1');
     expect(firstInspect.awarded).toBe(true);
@@ -179,5 +180,31 @@ describe('GameSession', () => {
     expect(session.currentLevelIndex).toBe(0);
     expect(session.loopCount).toBe(0);
     expect(session.hasCollected('l1-cb-1')).toBe(false);
+  });
+
+  it('applies combo multipliers for consecutive pickups and resets on timeout or damage', () => {
+    const session = new GameSession(0);
+    session.startNewGame();
+    session.loadLevel(LEVEL_1);
+
+    const first = session.collectItem('c1', 'clipboard');
+    expect(first.comboCount).toBe(1);
+    expect(first.points).toBe(100);
+
+    session.tick(1000);
+    const second = session.collectItem('c2', 'clipboard');
+    expect(second.comboCount).toBe(2);
+    expect(second.points).toBe(125);
+
+    // Expire combo window
+    session.tick(5000);
+    expect(session.comboCount).toBe(0);
+    const third = session.inspectDefect('d1');
+    expect(third.comboCount).toBe(1);
+
+    // Damage resets active combo
+    session.applyDamage(false);
+    expect(session.comboCount).toBe(0);
+    expect(session.comboRemainingMs).toBe(0);
   });
 });
