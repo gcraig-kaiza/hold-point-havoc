@@ -11,6 +11,7 @@ export class GameOverScene extends Phaser.Scene {
   private chars = ['B', 'A', 'Z'];
   private activeSlot = 0;
   private slotTexts: Phaser.GameObjects.Text[] = [];
+  private slotBoxes: Phaser.GameObjects.Rectangle[] = [];
   private submitted = false;
 
   constructor() {
@@ -23,6 +24,7 @@ export class GameOverScene extends Phaser.Scene {
     this.chars = ['B', 'A', 'Z'];
     this.activeSlot = 0;
     this.slotTexts = [];
+    this.slotBoxes = [];
 
     const session = gameContext.session;
     const highestLevel = Math.max(
@@ -109,14 +111,16 @@ export class GameOverScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setInteractive({ useHandCursor: true });
 
+      const slotBox = this.add
+        .rectangle(x, 260, 48, 48, 0x172b3a)
+        .setStrokeStyle(2, i === this.activeSlot ? 0xffbd3e : 0x334155);
+
       const slotText = this.add
         .text(x, 260, this.chars[i] ?? 'A', {
           fontFamily: 'monospace',
           fontSize: '30px',
           fontStyle: 'bold',
           color: '#fdf4db',
-          backgroundColor: '#172b3a',
-          padding: { x: 12, y: 6 },
         })
         .setOrigin(0.5);
 
@@ -129,8 +133,17 @@ export class GameOverScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setInteractive({ useHandCursor: true });
 
-      upBtn.on('pointerdown', () => this.cycleChar(i, 1));
-      downBtn.on('pointerdown', () => this.cycleChar(i, -1));
+      upBtn.on('pointerdown', () => {
+        this.activeSlot = i;
+        this.updateActiveSlotHighlight();
+        this.cycleChar(i, 1);
+      });
+      downBtn.on('pointerdown', () => {
+        this.activeSlot = i;
+        this.updateActiveSlotHighlight();
+        this.cycleChar(i, -1);
+      });
+      this.slotBoxes.push(slotBox);
       this.slotTexts.push(slotText);
     }
 
@@ -147,7 +160,7 @@ export class GameOverScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    saveBtn.on('pointerdown', () => {
+    const submitScore = (): void => {
       if (this.submitted) return;
       this.submitted = true;
       const initials = sanitizeInitials(this.chars.join(''));
@@ -155,18 +168,50 @@ export class GameOverScene extends Phaser.Scene {
       gameContext.sound.playSfx('collect');
       saveLbl.setText('SAVED!');
       saveBtn.setFillStyle(0x334155);
-    });
+    };
+
+    saveBtn.on('pointerdown', submitScore);
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       if (this.submitted) return;
+      if (event.key === 'Enter') {
+        submitScore();
+        return;
+      }
+      if (event.key === 'ArrowLeft') {
+        this.activeSlot = (this.activeSlot + 2) % 3;
+        this.updateActiveSlotHighlight();
+        return;
+      }
+      if (event.key === 'ArrowRight') {
+        this.activeSlot = (this.activeSlot + 1) % 3;
+        this.updateActiveSlotHighlight();
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        this.cycleChar(this.activeSlot, 1);
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        this.cycleChar(this.activeSlot, -1);
+        return;
+      }
       const key = event.key.toUpperCase();
       if (/^[A-Z0-9]$/.test(key)) {
         this.chars[this.activeSlot] = key;
         this.slotTexts[this.activeSlot]?.setText(key);
         this.activeSlot = (this.activeSlot + 1) % 3;
+        this.updateActiveSlotHighlight();
       } else if (event.key === 'Backspace') {
         this.activeSlot = (this.activeSlot + 2) % 3;
+        this.updateActiveSlotHighlight();
       }
+    });
+  }
+
+  private updateActiveSlotHighlight(): void {
+    this.slotBoxes.forEach((box, idx) => {
+      box.setStrokeStyle(2, idx === this.activeSlot ? 0xffbd3e : 0x334155);
     });
   }
 

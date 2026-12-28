@@ -546,6 +546,17 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private resetUnstablePlatforms(): void {
+    for (const u of this.unstablePlatforms) {
+      u.state = 'solid';
+      u.timerMs = 0;
+      u.sprite.setPosition(u.baseX, u.def.y);
+      u.sprite.clearTint();
+      u.sprite.setVisible(true);
+      (u.sprite.body as Phaser.Physics.Arcade.Body).enable = true;
+    }
+  }
+
   private checkCollectiblesAndPowerUps(): void {
     const px = this.playerCtrl.sprite.x;
     const py = this.playerCtrl.sprite.y;
@@ -702,6 +713,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.showSpeechBubble(`Shazza: "${pickRandomLine(SAFETY_SHAZZA_LINES)}"`);
+    this.resetUnstablePlatforms();
     this.playerCtrl.respawnAt(this.level.playerSpawn.x, this.level.playerSpawn.y);
   }
 
@@ -720,12 +732,17 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    const strictStyle = DAVE_ANGER_STYLES.strict;
+    this.daveAngerTier = 'strict';
+    gameContext.sound.setMusicTempoMultiplier(strictStyle.tempoMultiplier);
+
     const furiousStyle = DAVE_ANGER_STYLES.furious;
     this.showSpeechBubble(
       "Deadline Dave: \"Time's up! Back to the bottom, Bazza!\"",
       furiousStyle.bubbleBg,
       furiousStyle.bubbleText,
     );
+    this.resetUnstablePlatforms();
     this.playerCtrl.respawnAt(this.level.playerSpawn.x, this.level.playerSpawn.y);
   }
 
