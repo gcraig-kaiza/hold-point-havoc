@@ -73,6 +73,13 @@ export const BAZZA_DEFECT_COMMENTS = [
   "She'll be right? Not on my watch.",
 ] as const;
 
+export const DEADLINE_DAVE_SMOKO_LINES = [
+  'GET OFF TIKTOK, BAZZA! WE ARE POURING!',
+  'SMOKO IS AT 10AM, MATE! MOVE YOUR BOOTS!',
+  'PUT THE ICED COFFEE DOWN AND INSPECT THAT SLAB!',
+  'ARE YOU SERIOUSLY SCROLLING REELS ON MY PROGRAMME?!',
+] as const;
+
 export function pickRandomLine(lines: readonly string[]): string {
   return lines[Math.floor(Math.random() * lines.length)] ?? lines[0] ?? '';
 }

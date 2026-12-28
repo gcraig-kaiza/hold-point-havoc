@@ -10,6 +10,7 @@ import {
   CLIPBOARD_KEV_LINES,
   CONCRETE_COL_LINES,
   DEADLINE_DAVE_LINES,
+  DEADLINE_DAVE_SMOKO_LINES,
   BODGY_BRUCE_LINES,
   SAFETY_SHAZZA_LINES,
   getDaveAngerTier,
@@ -198,6 +199,15 @@ export class GameScene extends Phaser.Scene {
         onJump: () => gameContext.sound.playSfx('jump'),
         onClimbStep: () => gameContext.sound.playSfx('climb'),
         onFellOutOfBounds: () => this.handleDamage(true),
+        onSmokoStart: () => {
+          const style = DAVE_ANGER_STYLES.angry;
+          gameContext.sound.playSfx('timerWarning');
+          this.showSpeechBubble(
+            `Deadline Dave: "${pickRandomLine(DEADLINE_DAVE_SMOKO_LINES)}"`,
+            style.bubbleBg,
+            style.bubbleText,
+          );
+        },
       },
     );
 
@@ -323,7 +333,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    const tick = session.tick(delta);
+    const tickDelta = this.playerCtrl.isOnSmokoBreak() ? delta * 1.5 : delta;
+    const tick = session.tick(tickDelta);
     if (tick.timeExpired) {
       this.handleTimeExpired();
       return;

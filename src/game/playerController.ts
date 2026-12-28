@@ -12,11 +12,16 @@ export interface PlayerCallbacks {
   onJump: () => void;
   onClimbStep: () => void;
   onFellOutOfBounds: () => void;
+  onSmokoStart?: () => void;
 }
+
+const SMOKO_IDLE_THRESHOLD_MS = 3500;
 
 export class PlayerController {
   public readonly sprite: Phaser.Physics.Arcade.Sprite;
   private readonly mulletGraphics: Phaser.GameObjects.Graphics;
+  private readonly smokoGraphics: Phaser.GameObjects.Graphics;
+  private readonly smokoLabel: Phaser.GameObjects.Text;
   private readonly scene: Phaser.Scene;
   private readonly ladders: readonly LadderDef[];
   private readonly callbacks: PlayerCallbacks;
@@ -31,6 +36,8 @@ export class PlayerController {
   private walkFrame = 0;
   private climbFrame = 0;
   private wasJumpHeld = false;
+  private idleTimeMs = 0;
+  private isOnSmoko = false;
 
   public ridingPlatformDeltaX = 0;
   public ridingPlatformDeltaY = 0;
@@ -62,6 +69,19 @@ export class PlayerController {
     body.setMaxVelocity(380, PLAYER_MOVEMENT_CONFIG.maxFallSpeed);
 
     this.mulletGraphics = scene.add.graphics().setDepth(19).setVisible(false);
+    this.smokoGraphics = scene.add.graphics().setDepth(21).setVisible(false);
+    this.smokoLabel = scene.add
+      .text(spawnX, spawnY - 46, 'SMOKO', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        backgroundColor: '#0f172a',
+        padding: { x: 4, y: 1 },
+      })
+      .setOrigin(0.5)
+      .setDepth(22)
+      .setVisible(false);
   }
 
   public get body(): Phaser.Physics.Arcade.Body {
@@ -72,12 +92,18 @@ export class PlayerController {
     return this.isClimbing;
   }
 
+  public isOnSmokoBreak(): boolean {
+    return this.isOnSmoko;
+  }
+
   public triggerInspectPose(): void {
     this.inspectAnimRemainingMs = 280;
+    this.resetSmoko();
   }
 
   public triggerCelebratePose(): void {
     this.celebrateAnim = true;
+    this.resetSmoko();
     this.body.setVelocity(0, 0);
     this.body.setAllowGravity(false);
   }
@@ -91,6 +117,7 @@ export class PlayerController {
     this.ridingPlatformDeltaY = 0;
     this.wasJumpHeld = false;
     this.celebrateAnim = false;
+    this.resetSmoko();
     this.body.setAllowGravity(true);
     this.body.reset(x, y);
   }
@@ -173,8 +200,86 @@ export class PlayerController {
     }
 
     this.updateAnimation(deltaMs, input, onGround);
+    this.updateSmoko(deltaMs, input, onGround);
     this.syncAura(hasMegaMullet, isGliding, isMegaMulletMode);
     this.wasJumpHeld = input.jumpHeld;
+  }
+
+  private resetSmoko(): void {
+    this.idleTimeMs = 0;
+    this.isOnSmoko = false;
+    this.smokoGraphics.setVisible(false);
+    this.smokoLabel.setVisible(false);
+  }
+
+  private updateSmoko(
+    deltaMs: number,
+    input: InputSnapshot,
+    onGround: boolean,
+  ): void {
+    const isMovingOrActing =
+      this.isClimbing ||
+      !onGround ||
+      input.left ||
+      input.right ||
+      input.up ||
+      input.down ||
+      input.jumpHeld ||
+      input.interactJustPressed ||
+      Math.abs(this.body.velocity.x) > 10;
+
+    if (isMovingOrActing) {
+      this.resetSmoko();
+      return;
+    }
+
+    this.idleTimeMs += deltaMs;
+    if (!this.isOnSmoko && this.idleTimeMs >= SMOKO_IDLE_THRESHOLD_MS) {
+      this.isOnSmoko = true;
+      this.callbacks.onSmokoStart?.();
+    }
+
+    if (!this.isOnSmoko) {
+      this.smokoGraphics.setVisible(false);
+      this.smokoLabel.setVisible(false);
+      return;
+    }
+
+    const dir = this.sprite.flipX ? -1 : 1;
+    const t = this.scene.time.now * 0.005;
+    const sipBob = Math.sin(t) * 2.5;
+    const scrollBob = Math.cos(t * 1.4) * 1.5;
+    const px = this.sprite.x;
+    const py = this.sprite.y;
+
+    this.smokoGraphics.setVisible(true);
+    this.smokoGraphics.clear();
+
+    // Iced coffee carton + straw in front hand
+    const coffeeX = px + dir * 13;
+    const coffeeY = py + 2 + sipBob;
+    this.smokoGraphics.fillStyle(0x78350f, 1);
+    this.smokoGraphics.fillRoundedRect(coffeeX - 4, coffeeY - 6, 8, 12, 2);
+    this.smokoGraphics.fillStyle(0xfef3c7, 1);
+    this.smokoGraphics.fillRect(coffeeX - 3, coffeeY - 3, 6, 5);
+    this.smokoGraphics.lineStyle(1.5, 0x38bdf8, 1);
+    this.smokoGraphics.beginPath();
+    this.smokoGraphics.moveTo(coffeeX + dir * 1, coffeeY - 6);
+    this.smokoGraphics.lineTo(coffeeX + dir * 3, coffeeY - 11);
+    this.smokoGraphics.strokePath();
+
+    // Glowing smartphone in other hand
+    const phoneX = px - dir * 11;
+    const phoneY = py + 4 + scrollBob;
+    this.smokoGraphics.fillStyle(0x0f172a, 1);
+    this.smokoGraphics.fillRoundedRect(phoneX - 3.5, phoneY - 5, 7, 10, 1.5);
+    this.smokoGraphics.fillStyle(0x38bdf8, 0.95);
+    this.smokoGraphics.fillRect(phoneX - 2.5, phoneY - 3.5, 5, 7);
+
+    // Subtle rising steam / chill vibes above head
+    this.smokoLabel
+      .setPosition(px, py - 46 + Math.sin(t * 0.8) * 2)
+      .setVisible(true);
   }
 
   private handleClimbing(input: InputSnapshot, jumpMultiplier: number): void {
