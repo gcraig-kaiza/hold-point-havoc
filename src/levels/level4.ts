@@ -129,7 +129,7 @@ export const LEVEL_4: LevelDefinition = {
       kind: 'misaligned_beam',
       x: 580,
       y: 212,
-      comment: 'Nice work, Daz. Almost looks finished.',
+      comment: 'Nice work, Bruce. Almost looks finished.',
     },
     {
       id: 'l4-def-4',
@@ -146,7 +146,7 @@ export const LEVEL_4: LevelDefinition = {
   npcs: [
     { role: 'deadline_dave', x: 904, y: 108 },
     { role: 'concrete_col', x: 900, y: 478 },
-    { role: 'dodgy_daz', x: 680, y: 384 },
+    { role: 'bodgy_bruce', x: 680, y: 384 },
     { role: 'clipboard_kev', x: 140, y: 108 },
   ],
 };

@@ -52,20 +52,32 @@ function drawBazzaPose(
   pose: BazzaPose,
 ): void {
   ctx.save();
-  ctx.translate(ox, oy);
+  // Shift +4px inside 52px frame so body stays centered while mullet has room to flap!
+  ctx.translate(ox + 4, oy);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
   const bob = pose === 'idle1' || pose === 'run1' || pose === 'run3' ? 1.8 : 0;
   const isClimb = pose === 'climb0' || pose === 'climb1';
-  const flow =
-    pose === 'idle0' || pose === 'idle1' || pose === 'celebrate'
-      ? 0
-      : pose === 'run0' || pose === 'run2' || pose === 'jump'
-        ? 5.5
-        : 3;
 
-  // 1. Flowing Brown Mullet (behind head & shoulders)
+  // Hero Mullet flap parameters per pose
+  const mulletSpec: Record<BazzaPose, { flow: number; tipLift: number; spread: number }> = {
+    idle0: { flow: 1, tipLift: 0, spread: 0 },
+    idle1: { flow: 2, tipLift: 1.5, spread: 0.5 },
+    run0: { flow: 6.5, tipLift: -2.5, spread: 1.5 },
+    run1: { flow: 5, tipLift: 1.5, spread: 1 },
+    run2: { flow: 7.5, tipLift: -3.5, spread: 2 },
+    run3: { flow: 5.5, tipLift: 1.5, spread: 1 },
+    jump: { flow: 6.5, tipLift: 2.5, spread: 1.5 },
+    fall: { flow: 5.5, tipLift: -5.5, spread: 2 },
+    climb0: { flow: 0, tipLift: -1, spread: 1 },
+    climb1: { flow: 0, tipLift: 1, spread: 1 },
+    inspect: { flow: 2, tipLift: -1, spread: 0.5 },
+    celebrate: { flow: 3, tipLift: -3, spread: 2 },
+  };
+  const { flow, tipLift, spread } = mulletSpec[pose];
+
+  // 1. Flowing Brown Mullet (the hero!)
   ctx.save();
   ctx.translate(0, bob);
   if (isClimb) {
@@ -75,7 +87,7 @@ function drawBazzaPose(
     ctx.fillStyle = grad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.2;
-    roundRect(ctx, 11, 13, 22, 23, 7);
+    roundRect(ctx, 10, 13 + tipLift * 0.5, 24, 24, 7);
     ctx.fill();
     ctx.stroke();
 
@@ -83,34 +95,39 @@ function drawBazzaPose(
     ctx.strokeStyle = '#a85f3e';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(15, 19);
-    ctx.lineTo(29, 19);
-    ctx.moveTo(14, 26);
-    ctx.lineTo(30, 26);
+    ctx.moveTo(14, 19 + tipLift * 0.5);
+    ctx.lineTo(30, 19 + tipLift * 0.5);
+    ctx.moveTo(13, 26 + tipLift * 0.5);
+    ctx.lineTo(31, 26 + tipLift * 0.5);
     ctx.stroke();
   } else {
     const mx = 8 - flow;
-    const mulletGrad = ctx.createLinearGradient(mx, 14, mx + 12, 34);
+    const tailY = 31 + tipLift;
+    const mulletGrad = ctx.createLinearGradient(mx, 14, mx + 14, tailY);
     mulletGrad.addColorStop(0, '#85462b');
-    mulletGrad.addColorStop(0.6, '#5c2d1e');
+    mulletGrad.addColorStop(0.55, '#5c2d1e');
     mulletGrad.addColorStop(1, '#3d1c13');
     ctx.fillStyle = mulletGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(16, 14);
-    ctx.quadraticCurveTo(mx - 2, 20, mx + 1, 32);
-    ctx.quadraticCurveTo(mx + 6, 36, 16, 31);
+    ctx.moveTo(16, 13);
+    ctx.quadraticCurveTo(mx + 2, 16 + tipLift * 0.4, mx - 2, 23 + tipLift * 0.7);
+    ctx.quadraticCurveTo(mx - 3, tailY + 2, mx + 3, tailY + spread);
+    ctx.quadraticCurveTo(mx + 7, tailY - 2, mx + 9, tailY - 4 + spread * 0.5);
+    ctx.quadraticCurveTo(13, 33, 17, 29);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Mullet highlight locks
-    ctx.strokeStyle = '#b06542';
-    ctx.lineWidth = 1.8;
+    // Flapping mullet lock highlights
+    ctx.strokeStyle = '#b86b43';
+    ctx.lineWidth = 1.9;
     ctx.beginPath();
-    ctx.moveTo(mx + 4, 21);
-    ctx.quadraticCurveTo(mx + 3, 26, mx + 6, 30);
+    ctx.moveTo(14, 19);
+    ctx.quadraticCurveTo(mx + 4, 21 + tipLift * 0.5, mx + 2, tailY - 1);
+    ctx.moveTo(14, 24);
+    ctx.quadraticCurveTo(mx + 6, 26 + tipLift * 0.5, mx + 6, tailY - 3);
     ctx.stroke();
   }
   ctx.restore();
@@ -337,9 +354,9 @@ function drawBazzaPose(
 }
 
 export function generateAllGameTextures(scene: Phaser.Scene): void {
-  // Bazza 12-frame spritesheet (44x68 per frame)
+  // Bazza 12-frame spritesheet (52x68 per frame)
   if (!scene.textures.exists('bazza')) {
-    const fw = 44;
+    const fw = 52;
     const fh = 68;
     const poses: BazzaPose[] = [
       'idle0',
@@ -388,7 +405,7 @@ export function generateAllGameTextures(scene: Phaser.Scene): void {
     tie?: boolean;
   }> = [
     { key: 'npc-deadline_dave', hat: '#f8fafc', shirt: '#f8fafc', hair: '#94a3b8', tie: true },
-    { key: 'npc-dodgy_daz', hat: '#ef4444', shirt: '#334155', hair: '#59332e' },
+    { key: 'npc-bodgy_bruce', hat: '#ef4444', shirt: '#334155', hair: '#59332e' },
     { key: 'npc-clipboard_kev', hat: '#facc15', shirt: '#0284c7', hair: '#78350f' },
     { key: 'npc-safety_shazza', hat: '#f8fafc', shirt: '#ec4899', hair: '#f59e0b' },
     { key: 'npc-concrete_col', hat: '#2563eb', shirt: '#3b82f6', hair: '#475569' },

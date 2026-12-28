@@ -12,7 +12,7 @@ export const DEADLINE_DAVE_LINES = {
   ],
 } as const;
 
-export const DODGY_DAZ_LINES = [
+export const BODGY_BRUCE_LINES = [
   'It was like that when I got here!',
   "She'll be right!",
   "Nothing a bit of grout won't fix!",
@@ -42,7 +42,7 @@ export const BAZZA_DEFECT_COMMENTS = [
   "That's an NCR if I've ever seen one.",
   "That's not a tolerance. That's a postcode.",
   'Who signed this bloody thing off?',
-  'Nice work, Daz. Almost looks finished.',
+  'Nice work, Bruce. Almost looks finished.',
   "She'll be right? Not on my watch.",
 ] as const;
 

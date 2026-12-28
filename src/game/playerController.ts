@@ -319,7 +319,7 @@ export class PlayerController {
     }
 
     if (vx > 20) {
-      if (this.animTimerMs >= 95) {
+      if (this.animTimerMs >= 90) {
         this.animTimerMs = 0;
         this.walkFrame = (this.walkFrame + 1) % 4;
       }

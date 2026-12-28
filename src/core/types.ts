@@ -121,7 +121,7 @@ export interface HoldPointDef {
 }
 
 export interface NpcPlacement {
-  readonly role: 'deadline_dave' | 'dodgy_daz' | 'clipboard_kev' | 'safety_shazza' | 'concrete_col';
+  readonly role: 'deadline_dave' | 'bodgy_bruce' | 'clipboard_kev' | 'safety_shazza' | 'concrete_col';
   readonly x: number;
   readonly y: number;
 }

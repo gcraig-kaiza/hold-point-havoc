@@ -41,7 +41,7 @@ export class InstructionsScene extends Phaser.Scene {
           'Golden Clipboards (100)  : Quality records',
           'Certificates (500)       : Bonus ITPs',
           'Golden Hard Hats (1,000) : Legend bonus',
-          'Defects [E] (250)        : Flag Dodgy Daz work',
+          'Defects [E] (250)        : Flag Bodgy Bruce work',
           'Iced Coffee / Boots      : Speed / Jump boost',
           'Sausage Roll / Mullet    : +1 Life / Shield',
         ],

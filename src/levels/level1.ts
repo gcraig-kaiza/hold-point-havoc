@@ -88,7 +88,7 @@ export const LEVEL_1: LevelDefinition = {
       kind: 'dodgy_grout',
       x: 290,
       y: 212,
-      comment: 'Nice work, Daz. Almost looks finished.',
+      comment: 'Nice work, Bruce. Almost looks finished.',
     },
     {
       id: 'l1-def-3',
@@ -103,7 +103,7 @@ export const LEVEL_1: LevelDefinition = {
   ],
   npcs: [
     { role: 'deadline_dave', x: 900, y: 108 },
-    { role: 'dodgy_daz', x: 230, y: 200 },
+    { role: 'bodgy_bruce', x: 230, y: 200 },
     { role: 'concrete_col', x: 890, y: 478 },
   ],
 };

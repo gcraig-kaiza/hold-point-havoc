@@ -4,7 +4,7 @@
 
 A retro 1980s-inspired 2D single-screen arcade platformer built with **Phaser**, **TypeScript (strict mode)**, and **Vite**, themed around **Assure** construction quality management.
 
-Guide **Bazza**, an Australian construction quality inspector with an unmistakable mullet, up four handcrafted construction structures to collect quality records, flag Dodgy Daz's defects, dodge hazards, and release the final hold point before Deadline Dave starts the concrete pour.
+Guide **Bazza**, an Australian construction quality inspector with an unmistakable mullet, up four handcrafted construction structures to collect quality records, flag Bodgy Bruce's defects, dodge hazards, and release the final hold point before Deadline Dave starts the concrete pour.
 
 ## Quick Start
 

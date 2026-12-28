@@ -154,7 +154,7 @@ export const LEVEL_3: LevelDefinition = {
   ],
   npcs: [
     { role: 'deadline_dave', x: 904, y: 108 },
-    { role: 'dodgy_daz', x: 840, y: 478 },
+    { role: 'bodgy_bruce', x: 840, y: 478 },
     { role: 'safety_shazza', x: 110, y: 108 },
   ],
 };

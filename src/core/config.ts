@@ -109,7 +109,7 @@ export const PLAYER_MOVEMENT_CONFIG = {
   coyoteTimeMs: 120,
   jumpBufferMs: 130,
   maxFallSpeed: 560,
-  spriteWidth: 44,
+  spriteWidth: 52,
   spriteHeight: 68,
   hitboxWidth: 22,
   hitboxHeight: 52,

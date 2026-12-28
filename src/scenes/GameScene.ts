@@ -10,7 +10,7 @@ import {
   CLIPBOARD_KEV_LINES,
   CONCRETE_COL_LINES,
   DEADLINE_DAVE_LINES,
-  DODGY_DAZ_LINES,
+  BODGY_BRUCE_LINES,
   SAFETY_SHAZZA_LINES,
   pickRandomLine,
 } from '../core/dialogue.ts';
@@ -653,8 +653,8 @@ export class GameScene extends Phaser.Scene {
           urgent ? DEADLINE_DAVE_LINES.urgent : DEADLINE_DAVE_LINES.idle,
         );
         this.showSpeechBubble(`Dave: "${line}"`);
-      } else if (picked === 'dodgy_daz') {
-        this.showSpeechBubble(`Daz: "${pickRandomLine(DODGY_DAZ_LINES)}"`);
+      } else if (picked === 'bodgy_bruce') {
+        this.showSpeechBubble(`Bruce: "${pickRandomLine(BODGY_BRUCE_LINES)}"`);
       } else if (picked === 'clipboard_kev') {
         this.showSpeechBubble(`Kev: "${pickRandomLine(CLIPBOARD_KEV_LINES)}"`);
       } else if (picked === 'concrete_col') {

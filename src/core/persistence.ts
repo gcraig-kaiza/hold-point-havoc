@@ -47,7 +47,7 @@ export const DEFAULT_HIGH_SCORES: readonly HighScoreEntry[] = [
   { initials: 'SHZ', score: 7500, highestLevel: 3, achievedAt: '2026-01-01T00:00:00.000Z' },
   { initials: 'DAV', score: 5200, highestLevel: 2, achievedAt: '2026-01-01T00:00:00.000Z' },
   { initials: 'COL', score: 3400, highestLevel: 2, achievedAt: '2026-01-01T00:00:00.000Z' },
-  { initials: 'DAZ', score: 1800, highestLevel: 1, achievedAt: '2026-01-01T00:00:00.000Z' },
+  { initials: 'BRU', score: 1800, highestLevel: 1, achievedAt: '2026-01-01T00:00:00.000Z' },
 ];
 
 export function createDefaultSaveData(): SaveData {

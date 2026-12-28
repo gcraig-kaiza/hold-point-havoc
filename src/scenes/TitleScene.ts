@@ -99,7 +99,7 @@ export class TitleScene extends Phaser.Scene {
     this.add.text(
       58,
       238,
-      "Deadline Dave's ready to pour. Grab your clipboard, spot Daz's dodgy work, and release the hold point.",
+      "Deadline Dave's ready to pour. Grab your clipboard, spot Bodgy Bruce's work, and release the hold point.",
       {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '14px',
